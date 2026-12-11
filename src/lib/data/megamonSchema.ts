@@ -82,6 +82,8 @@ export const megamonSchema = z.object({
   /** YYYY-MM-DD */
   updatedAt: z.iso.date(),
   battles: z.array(battleSchema).min(1),
+  /** 入力フォームで「値が不自然かも」と判定された項目（要確認）。無ければ省略 */
+  needsReview: z.array(z.string()).optional(),
 })
 
 export const megamonFileSchema = z
