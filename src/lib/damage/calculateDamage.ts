@@ -193,13 +193,14 @@ export function calculateDamage(input: DamageInput, target: DamageTarget): Damag
     if (job === 'makenshi') {
       const fc = clamp(Math.trunc(fx.forceChargeStage), 0, C.FORCE_CHARGE_STAGE_MAX)
       if (fc > 0) extras.push({ label: `フォースチャージ${fc}段階`, pct: C.FORCE_CHARGE_ELEMENT_PCT_PER_STAGE * fc })
+      if (fx.forceBlast) extras.push({ label: 'フォースブラスト', pct: C.FORCE_BLAST_ELEMENT_PCT })
     }
     if (fx.zone && zoneKind === 'element') extras.push({ label: 'ゾーン職業ボーナス', pct: C.ZONE_SELF_BONUS_PCT.element })
     if (fx.allyZoneElement) extras.push({ label: '味方のゾーン', pct: C.ZONE_ALLY_BONUS_PCT.element })
     addGroup(pctGroup('属性ダメージ', bonuses.elementPct, scale.factor, extras))
   } else {
-    if (job === 'makenshi' && fx.forceChargeStage > 0)
-      warnings.push('フォースチャージは属性ダメージを上げる特性なので、無属性スキルには乗りません。')
+    if (job === 'makenshi' && (fx.forceChargeStage > 0 || fx.forceBlast))
+      warnings.push('フォースチャージ・フォースブラストは属性ダメージを上げる効果なので、無属性スキルには乗りません。')
     if (job === 'daimadoushi' && fx.forceBreakStage > 0) warnings.push('フォースブレイクは属性付きの攻撃にだけ乗ります。')
   }
 

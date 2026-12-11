@@ -229,6 +229,8 @@ export function jobOption(id: JobId): JobOption {
 // 魔剣士（出典: https://9db.jp/dqwalk/data/9459 の計算表、https://9db.jp/dqwalk/data/15199）
 //   因果: 別枠の補正が 1段階ごとに+20%（1段 ×1.2 … 6段 ×2.2）
 //   フォースチャージ: 属性ダメージに 1段階ごとに+30%（30〜180%）
+//   フォースブラスト: 全属性ダメージ+125%（出典: https://9db.jp/dqwalk/data/8731 のスキル説明
+//     「自分の全属性ダメージを125%上昇させた強力な一撃を放つ」。9459 の計算表のデイン補正 174%→299% とも一致）
 // ゴッドハンド（出典: https://9db.jp/dqwalk/data/15199 「レイジ威力UP（通常40%）こころ道+75% こころ+25%」、
 //                    https://9db.jp/dqwalk/data/9459）
 //   ゴッドレイジ: 斬撃・体技ダメージに 40% ＋ こころ道・こころの上乗せ分 を足す
@@ -260,6 +262,7 @@ export const INGA_STAGE_MAX = 6
 export const INGA_PER_STAGE = 0.2
 export const FORCE_CHARGE_STAGE_MAX = 6
 export const FORCE_CHARGE_ELEMENT_PCT_PER_STAGE = 30
+export const FORCE_BLAST_ELEMENT_PCT = 125
 export const GOD_RAGE_SLASH_MARTIAL_PCT = 40
 /** 騎士道精神の段階ごとの斬撃ダメージ（％、添字＝段階） */
 export const KISHIDOU_SLASH_MARTIAL_PCT = [0, 40, 50, 60, 70]
@@ -309,6 +312,7 @@ export const NO_EFFECTS: BattleEffects = {
   critUpStage: 0,
   ingaStage: 0,
   forceChargeStage: 0,
+  forceBlast: false,
   godRage: false,
   godRageBonusPct: 0,
   kishidouStage: 0,

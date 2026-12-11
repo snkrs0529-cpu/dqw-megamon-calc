@@ -104,6 +104,12 @@ describe('職業特性（出典: 9db.jp/dqwalk/data/9459）', () => {
     expect(groupTotal({ job: 'makenshi', forceChargeStage: 3 }, '属性ダメージ')).toBe(60 + 90)
   })
 
+  it('フォースブラスト：属性ダメージに+125%（出典の計算表 デイン174%→299% と一致）', () => {
+    expect(groupTotal({ job: 'makenshi', forceBlast: true }, '属性ダメージ')).toBe(60 + 125)
+    expect(groupTotal({ job: 'makenshi', forceBlast: true }, '属性ダメージ', { bonuses: { elementPct: 74, slashMartialPct: 0, spellPct: 0, breathPct: 0, familyPct: 0 } })).toBe(199)
+    expect(ratio({ job: 'makenshi', forceBlast: true }, {}, { element: 'none' })).toBeCloseTo(1, 5)
+  })
+
   it('フォースチャージは無属性には乗らず、注意が出る', () => {
     const r = calculateDamage(input({ job: 'makenshi', forceChargeStage: 2 }, { element: 'none' }), target)
     expect(r.warnings.some((w) => w.includes('フォースチャージ'))).toBe(true)

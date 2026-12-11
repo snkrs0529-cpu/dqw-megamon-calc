@@ -144,6 +144,11 @@ function JobTraits({ state, set }: { state: AppState; set: (p: Partial<BattleEff
             columns={7}
             options={stageOptions(C.FORCE_CHARGE_STAGE_MAX, (s) => `+${C.FORCE_CHARGE_ELEMENT_PCT_PER_STAGE * s}%`)}
           />
+          <Segmented
+            label={`フォースブラスト（全属性ダメージ+${C.FORCE_BLAST_ELEMENT_PCT}%）`}
+            {...onOff(e.forceBlast, '使う')}
+            onChange={(v) => set({ forceBlast: v === 'on' })}
+          />
         </>,
       )
     case 'godhand':

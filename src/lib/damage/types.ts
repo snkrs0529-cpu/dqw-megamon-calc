@@ -107,6 +107,8 @@ export interface BattleEffects {
   // --- 魔剣士 ---
   ingaStage: number
   forceChargeStage: number
+  /** フォースブラスト（全属性ダメージ+125%の一撃） */
+  forceBlast: boolean
   // --- ゴッドハンド ---
   godRage: boolean
   /** レイジの威力をこころ道・こころで上乗せした分（％） */
