@@ -48,7 +48,7 @@ export function EffectsInput({ state, update }: { state: AppState; update: (p: P
           <Toggle on={e.allyZoneCrit} onChange={(v) => set({ allyZoneCrit: v })} label="会心・暴走" sub="+69%" />
         </div>
         <p className="mt-1 text-[11px] text-slate-500">
-          スキルダメ：ゴッドハンド・ドラゴン・時渡り・バトマス・スパスタ／全属性：魔剣士・天地雷鳴・魔弾・魔法戦士／会心・暴走：大魔道士・魔人・海賊・まもマス
+          スキルダメ：ゴッドハンド・ドラゴン・時渡りの剣士／全属性：魔剣士・天地雷鳴士・魔弾の剣士／会心・暴走：大魔道士・魔人
         </p>
       </div>
 
@@ -117,7 +117,8 @@ export function EffectsInput({ state, update }: { state: AppState; update: (p: P
 function JobTraits({ state, set }: { state: AppState; set: (p: Partial<BattleEffects>) => void }) {
   const e = state.effects
   const physical = state.attackType === 'slash' || state.attackType === 'martial'
-  const label = C.jobOption(e.job).label
+  const job = C.jobOption(e.job)
+  const label = job.label
   const box = (children: React.ReactNode) => (
     <div className="space-y-3 rounded-xl border border-slate-200 p-3">
       <div className="text-sm font-bold text-slate-700">職業固有特性（{label}）</div>
@@ -125,7 +126,7 @@ function JobTraits({ state, set }: { state: AppState; set: (p: Partial<BattleEff
     </div>
   )
 
-  switch (e.job) {
+  switch (job.id) {
     case 'makenshi':
       return box(
         <>
@@ -159,28 +160,13 @@ function JobTraits({ state, set }: { state: AppState; set: (p: Partial<BattleEff
               help="こころ道の「レイジの威力+○%」とこころの分の合計（こころ道は最大+75%、こころ+25%）"
             />
           )}
+          <Segmented label={`戦鬼解放（×${C.SENKI_KAIHO_FACTOR}）`} {...onOff(e.senkiKaiho)} onChange={(v) => set({ senkiKaiho: v === 'on' })} />
           <Segmented
             label="騎士道精神（斬撃・体技ダメージに足す）"
             value={e.kishidouStage}
             onChange={(v) => set({ kishidouStage: v })}
             options={stageOptions(C.KISHIDOU_SLASH_MARTIAL_PCT.length - 1, (s) => `+${C.KISHIDOU_SLASH_MARTIAL_PCT[s]}%`)}
           />
-        </>,
-      )
-    case 'battleMaster':
-      return box(
-        <>
-          <Segmented
-            label="怒り・激怒（斬撃・体技・ブレス）"
-            value={e.rage}
-            onChange={(v) => set({ rage: v })}
-            options={[
-              { value: 'none', label: 'なし' },
-              { value: 'ikari', label: '怒り', sub: `×${C.RAGE_FACTORS.ikari}` },
-              { value: 'gekido', label: '激怒', sub: `×${C.RAGE_FACTORS.gekido}` },
-            ]}
-          />
-          <Segmented label={`戦鬼解放（×${C.SENKI_KAIHO_FACTOR}）`} {...onOff(e.senkiKaiho)} onChange={(v) => set({ senkiKaiho: v === 'on' })} />
         </>,
       )
     case 'daimadoushi':

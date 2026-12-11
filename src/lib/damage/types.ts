@@ -62,17 +62,9 @@ export interface BonusState {
 /** テンション（p=プラス、m=マイナス。p100 はスーパーハイテンション） */
 export type TensionId = 'none' | 'p5' | 'p20' | 'p50' | 'p100' | 'm5' | 'm20' | 'm50' | 'm100'
 
-/** 職業（上級職・特級職） */
+/** 職業（特級職） */
 export type JobId =
   | 'none'
-  | 'battleMaster'
-  | 'kenja'
-  | 'ranger'
-  | 'mahouSenshi'
-  | 'paladin'
-  | 'superStar'
-  | 'kaizoku'
-  | 'monsterMaster'
   | 'godhand'
   | 'daimadoushi'
   | 'daishinkan'
@@ -120,8 +112,7 @@ export interface BattleEffects {
   /** レイジの威力をこころ道・こころで上乗せした分（％） */
   godRageBonusPct: number
   kishidouStage: number
-  // --- バトルマスター ---
-  rage: 'none' | 'ikari' | 'gekido'
+  /** 戦鬼解放 */
   senkiKaiho: boolean
   // --- 大魔道士 ---
   forceBreakStage: number

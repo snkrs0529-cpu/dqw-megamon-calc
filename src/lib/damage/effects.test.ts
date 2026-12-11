@@ -179,16 +179,16 @@ describe('内訳の合計と計算の一致', () => {
 })
 
 describe('職業ごとのゾーンボーナス（出典: 9db.jp/dqwalk/data/18333）', () => {
-  it('スキルダメージ系（ゴッドハンド・ドラゴン・時渡り・バトマス・スパスタ）は+150%', () => {
-    for (const job of ['godhand', 'dragon', 'tokiwatari', 'battleMaster', 'superStar'] as const)
+  it('スキルダメージ系（ゴッドハンド・ドラゴン・時渡り）は+150%', () => {
+    for (const job of ['godhand', 'dragon', 'tokiwatari'] as const)
       expect(groupTotal({ zone: true, job }, '斬撃・体技ダメージ')).toBe(115 + 150)
   })
-  it('属性系（魔剣士・天地雷鳴士・魔弾の剣士・魔法戦士）は全属性+150%', () => {
-    for (const job of ['makenshi', 'tenchiRaimei', 'madan', 'mahouSenshi'] as const)
+  it('属性系（魔剣士・天地雷鳴士・魔弾の剣士）は全属性+150%', () => {
+    for (const job of ['makenshi', 'tenchiRaimei', 'madan'] as const)
       expect(groupTotal({ zone: true, job }, '属性ダメージ')).toBe(90 + 150)
   })
-  it('会心系（大魔道士・魔人・海賊・まものマスター）は会心・暴走+230%', () => {
-    for (const job of ['daimadoushi', 'majin', 'kaizoku', 'monsterMaster'] as const)
+  it('会心系（大魔道士・魔人）は会心・暴走+230%', () => {
+    for (const job of ['daimadoushi', 'majin'] as const)
       expect(groupTotal({ zone: true, job, critKind: 'crit' }, '会心ダメージ')).toBe(230)
   })
   it('会心率系（大神官など）はダメージに影響しない', () => {
@@ -233,9 +233,11 @@ describe('職業特性（追加分）', () => {
     expect(ratio({ job: 'majin', tsukon: true, critKind: 'super' })).toBeCloseTo(3.5, 2)
     expect(ratio({ job: 'majin', tsukon: true, critKind: 'crit', tsukonBonusPct: 50 })).toBeCloseTo(2.6, 2)
   })
-  it('バトルマスター：怒り×1.5・激怒×1.75・戦鬼解放×1.35', () => {
-    expect(ratio({ job: 'battleMaster', rage: 'gekido' })).toBeCloseTo(1.75, 2)
-    expect(ratio({ job: 'battleMaster', rage: 'ikari', senkiKaiho: true })).toBeCloseTo(1.5 * 1.35, 2)
+  it('ゴッドハンドの戦鬼解放：×1.35', () => {
+    expect(ratio({ job: 'godhand', senkiKaiho: true })).toBeCloseTo(1.35, 2)
+  })
+  it('一覧にない職業（保存されていた古い値など）は「選ばない」と同じ', () => {
+    expect(ratio({ job: 'battleMaster' as never, zone: true }, { zone: true })).toBeCloseTo(1, 5)
   })
   it('竜の血：攻撃力に足し算（5段階+60%）', () => {
     const r = calculateDamage(input({ job: 'dragon', ryuNoChiStage: 5 }, { attackPower: 1000 }), target)

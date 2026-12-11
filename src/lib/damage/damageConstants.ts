@@ -182,10 +182,11 @@ export const TENSION_OPTIONS: TensionOption[] = [
 //   ・自分がゾーン状態: テンションと同じ「+○%」の特殊効果が1.5倍（斬撃+77%→+115%）
 //   ・テンションとは重ねがけされず、高い方だけが適用（テンション-100の0.05倍もゾーンで上書き）
 //   ・職業ボーナス（自分がゾーン／ゾーン中の味方から）は職業ごとに次の4種類:
-//       スキルダメージ +150% / +45%   … ゴッドハンド・ドラゴン・時渡りの剣士・バトルマスター・スーパースター
-//       全属性ダメージ +150% / +45%   … 魔剣士・天地雷鳴士・魔弾の剣士・魔法戦士
-//       会心・暴走ダメージ +230% / +69% … 大魔道士・魔人・海賊・まものマスター
-//       会心・暴走率 +40% / +12%      … 大神官・ニンジャ・守り人・賢者・レンジャー・パラディン（ダメージ計算には影響なし）
+//       スキルダメージ +150% / +45%   … ゴッドハンド・ドラゴン・時渡りの剣士
+//       全属性ダメージ +150% / +45%   … 魔剣士・天地雷鳴士・魔弾の剣士
+//       会心・暴走ダメージ +230% / +69% … 大魔道士・魔人
+//       会心・暴走率 +40% / +12%      … 大神官・ニンジャ・守り人（ダメージ計算には影響なし）
+//   （上級職にも同じ4種類のボーナスがあるが、このアプリでは特級職だけを扱う）
 //   ・同じ職業どうしのボーナスは重ならない
 // 【未確認】職業ボーナスを足す順番（1.5倍した後に足すと仮定。出典の「別に加算」から）。
 // 【未確認】「スキルダメージ」が呪文・ブレスにも同じように足されるか（足されると仮定）。
@@ -199,30 +200,21 @@ export interface JobOption {
   label: string
   /** ゾーンの職業ボーナスの種類 */
   zone: ZoneBonusKind | null
-  tier: '上級職' | '特級職' | ''
 }
 
 export const JOBS: JobOption[] = [
-  { id: 'none', label: '選ばない', zone: null, tier: '' },
-  { id: 'battleMaster', label: 'バトルマスター', zone: 'skill', tier: '上級職' },
-  { id: 'kenja', label: '賢者', zone: 'rate', tier: '上級職' },
-  { id: 'ranger', label: 'レンジャー', zone: 'rate', tier: '上級職' },
-  { id: 'mahouSenshi', label: '魔法戦士', zone: 'element', tier: '上級職' },
-  { id: 'paladin', label: 'パラディン', zone: 'rate', tier: '上級職' },
-  { id: 'superStar', label: 'スーパースター', zone: 'skill', tier: '上級職' },
-  { id: 'kaizoku', label: '海賊', zone: 'crit', tier: '上級職' },
-  { id: 'monsterMaster', label: 'まものマスター', zone: 'crit', tier: '上級職' },
-  { id: 'godhand', label: 'ゴッドハンド', zone: 'skill', tier: '特級職' },
-  { id: 'daimadoushi', label: '大魔道士', zone: 'crit', tier: '特級職' },
-  { id: 'daishinkan', label: '大神官', zone: 'rate', tier: '特級職' },
-  { id: 'ninja', label: 'ニンジャ', zone: 'rate', tier: '特級職' },
-  { id: 'makenshi', label: '魔剣士', zone: 'element', tier: '特級職' },
-  { id: 'mamoribito', label: '守り人', zone: 'rate', tier: '特級職' },
-  { id: 'dragon', label: 'ドラゴン', zone: 'skill', tier: '特級職' },
-  { id: 'tenchiRaimei', label: '天地雷鳴士', zone: 'element', tier: '特級職' },
-  { id: 'majin', label: '魔人', zone: 'crit', tier: '特級職' },
-  { id: 'tokiwatari', label: '時渡りの剣士', zone: 'skill', tier: '特級職' },
-  { id: 'madan', label: '魔弾の剣士', zone: 'element', tier: '特級職' },
+  { id: 'none', label: '選ばない', zone: null },
+  { id: 'godhand', label: 'ゴッドハンド', zone: 'skill' },
+  { id: 'daimadoushi', label: '大魔道士', zone: 'crit' },
+  { id: 'daishinkan', label: '大神官', zone: 'rate' },
+  { id: 'ninja', label: 'ニンジャ', zone: 'rate' },
+  { id: 'makenshi', label: '魔剣士', zone: 'element' },
+  { id: 'mamoribito', label: '守り人', zone: 'rate' },
+  { id: 'dragon', label: 'ドラゴン', zone: 'skill' },
+  { id: 'tenchiRaimei', label: '天地雷鳴士', zone: 'element' },
+  { id: 'majin', label: '魔人', zone: 'crit' },
+  { id: 'tokiwatari', label: '時渡りの剣士', zone: 'skill' },
+  { id: 'madan', label: '魔弾の剣士', zone: 'element' },
 ]
 
 export const ZONE_SELF_BONUS_PCT: Record<Exclude<ZoneBonusKind, 'rate'>, number> = { skill: 150, element: 150, crit: 230 }
@@ -241,8 +233,9 @@ export function jobOption(id: JobId): JobOption {
 //                    https://9db.jp/dqwalk/data/9459）
 //   ゴッドレイジ: 斬撃・体技ダメージに 40% ＋ こころ道・こころの上乗せ分 を足す
 //   騎士道精神: 斬撃・体技ダメージに 1段 +40% / 2段 +50% / 3段 +60% / 4段 +70%
-// バトルマスター（出典: https://9db.jp/dqwalk/data/5687 戦鬼解放・激怒の倍率）
-//   怒り ×1.5 / 激怒 ×1.75（斬撃・体技・ブレス）、戦鬼解放 ×1.35
+// 戦鬼解放（出典: https://9db.jp/dqwalk/data/5687 高位バトマスの戦鬼解放 ×1.35。
+//          ゴッドハンドでも使える特性として https://9db.jp/dqwalk/data/9459 の比較表に載っている）
+// 【未確認】ゴッドハンドの戦鬼解放の倍率（バトマスと同じ ×1.35 と仮定。9459 の比較表では約120%の上昇率）。
 // 大魔道士（出典: https://9db.jp/dqwalk/data/9461 、2026/3 の大魔道士強化後の値は
 //          みんドラ質問掲示板 https://9db.jp/dqwalk/comment/2092019 の回答による）
 //   フォースブレイク: 属性ダメージ（属性付きの攻撃）に 1段階 ×1.3 / 2段階 ×1.6（強化前は ×1.2 / ×1.4）
@@ -270,7 +263,6 @@ export const FORCE_CHARGE_ELEMENT_PCT_PER_STAGE = 30
 export const GOD_RAGE_SLASH_MARTIAL_PCT = 40
 /** 騎士道精神の段階ごとの斬撃ダメージ（％、添字＝段階） */
 export const KISHIDOU_SLASH_MARTIAL_PCT = [0, 40, 50, 60, 70]
-export const RAGE_FACTORS = { none: 1, ikari: 1.5, gekido: 1.75 } as const
 export const SENKI_KAIHO_FACTOR = 1.35
 export const FORCE_BREAK_FACTORS = [1, 1.3, 1.6]
 export const TSUKON_CRIT_PCT = 50
@@ -320,7 +312,6 @@ export const NO_EFFECTS: BattleEffects = {
   godRage: false,
   godRageBonusPct: 0,
   kishidouStage: 0,
-  rage: 'none',
   senkiKaiho: false,
   forceBreakStage: 0,
   tsukon: false,

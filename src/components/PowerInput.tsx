@@ -16,10 +16,10 @@ export function PowerInput({ state, update }: { state: AppState; update: (p: Par
     <Section step={2} title="自分（職業・火力）">
       <div>
         <SelectField
-          label="職業"
-          value={state.effects.job}
+          label="職業（特級職）"
+          value={job.id}
           onChange={(v) => update({ effects: { ...state.effects, job: v as JobId } })}
-          options={C.JOBS.map((j) => ({ value: j.id, label: j.tier ? `${j.label}（${j.tier}）` : j.label }))}
+          options={C.JOBS.map((j) => ({ value: j.id, label: j.label }))}
         />
         <p className="mt-1 text-xs text-slate-500">
           {job.zone ? `${ZONE_TEXT[job.zone]}。職業固有特性は5で選べます。` : '職業を選ぶと、ゾーンの職業ボーナスと職業固有特性を計算に入れられます。'}

@@ -214,10 +214,7 @@ export function calculateDamage(input: DamageInput, target: DamageTarget): Damag
     const ig = clamp(Math.trunc(fx.ingaStage), 0, C.INGA_STAGE_MAX)
     if (ig > 0) factors.push({ label: `因果${ig}段階`, value: 1 + C.INGA_PER_STAGE * ig })
   }
-  if (job === 'battleMaster' && attackType !== 'spell') {
-    if (fx.rage !== 'none') factors.push({ label: fx.rage === 'gekido' ? '激怒' : '怒り', value: C.RAGE_FACTORS[fx.rage] })
-    if (fx.senkiKaiho) factors.push({ label: '戦鬼解放', value: C.SENKI_KAIHO_FACTOR })
-  }
+  if (job === 'godhand' && fx.senkiKaiho) factors.push({ label: '戦鬼解放', value: C.SENKI_KAIHO_FACTOR })
   if (job === 'daimadoushi' && element !== 'none') {
     const fb = clamp(Math.trunc(fx.forceBreakStage), 0, C.FORCE_BREAK_FACTORS.length - 1)
     if (fb > 0) factors.push({ label: `フォースブレイク${fb}段階`, value: C.FORCE_BREAK_FACTORS[fb] })
