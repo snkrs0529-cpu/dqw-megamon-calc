@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import raw from '../../../data/megamons.json'
 import { parseMegamonFile } from '../data/megamonSchema'
-import { buildMegamon, emptyBattle, emptyForm, formFromMegamon, mergeIntoFile, parseNumberInput, todayJst, type MegamonForm } from './megamonForm'
+import { applyScreenshot, buildMegamon, emptyBattle, emptyForm, formFromMegamon, mergeIntoFile, parseNumberInput, todayJst, type MegamonForm } from './megamonForm'
 
 function filledForm(): MegamonForm {
   const f = emptyForm('2026-12-12')
@@ -139,5 +139,33 @@ describe('既存データの読み込みと書き出し', () => {
 
   it('todayJst は日本時間の日付', () => {
     expect(todayJst(new Date('2026-12-11T20:00:00Z'))).toBe('2026-12-12')
+  })
+})
+
+describe('applyScreenshot', () => {
+  it('読めた値だけを入れ、倍率を入れた耐性の記号は空にする', () => {
+    const f = filledForm()
+    const b = applyScreenshot(f.battles[0], {
+      name: 'デュラン',
+      family: '悪魔系',
+      maxHp: 1_400_000,
+      attackTypeMultipliers: { slash: 0.5 },
+      elementMultipliers: { gira: 1.2, mera: 0 },
+    })
+    expect(b.name).toBe('デュラン')
+    expect(b.maxHp).toBe('1400000')
+    expect(b.defense).toBe('2200') // 読めなかったものはそのまま
+    expect(b.attackTypeMultipliers.slash).toBe('0.5')
+    expect(b.attackTypeResist.slash).toBe('')
+    expect(b.attackTypeResist.martial).toBe('×')
+    expect(b.elementMultipliers.mera).toBe('0')
+    // 組み立てると、記号は倍率から決まる
+    f.battles[0] = b
+    const r = buildMegamon(f)
+    expect(r.megamon?.battles[0].elementResist.gira).toBe('◯')
+    expect(r.megamon?.battles[0].elementResist.mera).toBe('無')
+    expect(r.megamon?.battles[0].attackTypeResist.slash).toBe('×')
+    // 元の入力は変わらない
+    expect(f.battles[0]).not.toBe(filledForm().battles[0])
   })
 })

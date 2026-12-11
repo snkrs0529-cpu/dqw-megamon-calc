@@ -266,3 +266,44 @@ export function mergeIntoFile(file: unknown, megamon: Record<string, unknown>): 
   else megamons.push(megamon)
   return { file: { ...(file as object), megamons }, replaced: idx >= 0 }
 }
+
+/** スクショの読み取り結果（必要な部分だけ） */
+export interface ScreenshotValues {
+  name?: string
+  family?: string
+  maxHp?: number
+  defense?: number
+  attackTypeMultipliers: Partial<Record<AttackType, number>>
+  elementMultipliers: Partial<Record<Element9, number>>
+}
+
+/**
+ * スクショから読んだ値を、相手1体分の入力欄に入れる。
+ * 読めた項目だけを上書きし、倍率を入れた耐性は記号を空にする（倍率から自動で決まるため）。
+ */
+export function applyScreenshot(b: BattleForm, r: ScreenshotValues): BattleForm {
+  const next: BattleForm = {
+    ...b,
+    attackTypeResist: { ...b.attackTypeResist },
+    attackTypeMultipliers: { ...b.attackTypeMultipliers },
+    elementResist: { ...b.elementResist },
+    elementMultipliers: { ...b.elementMultipliers },
+  }
+  if (r.name) next.name = r.name
+  if (r.family) next.family = r.family
+  if (r.maxHp !== undefined) next.maxHp = String(r.maxHp)
+  if (r.defense !== undefined) next.defense = String(r.defense)
+  for (const k of ATTACK_TYPE_KEYS) {
+    const v = r.attackTypeMultipliers[k]
+    if (v === undefined) continue
+    next.attackTypeMultipliers[k] = String(v)
+    next.attackTypeResist[k] = ''
+  }
+  for (const k of ELEMENT_KEYS) {
+    const v = r.elementMultipliers[k]
+    if (v === undefined) continue
+    next.elementMultipliers[k] = String(v)
+    next.elementResist[k] = ''
+  }
+  return next
+}

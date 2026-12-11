@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import {
   RESIST_SYMBOLS,
+  applyScreenshot,
   buildMegamon,
   emptyBattle,
   emptyForm,
@@ -17,6 +18,8 @@ import { ATTACK_TYPE_KEYS, ATTACK_TYPE_LABELS, ELEMENT_KEYS, ELEMENT_LABELS } fr
 import { rawMegamonFile } from '../lib/data/megamons'
 import type { ResistSymbol } from '../lib/damage/types'
 import { Section, Segmented, SelectField } from '../components/ui'
+import { fileToImage, getBrowserOcr } from '../lib/screenshot/browserOcr'
+import { ScreenshotReadError, readBossScreenshot } from '../lib/screenshot/readBossScreenshot'
 
 /** GitHub 上で data/megamons.json を編集する画面 */
 const GITHUB_EDIT_URL = 'https://github.com/snkrs0529-cpu/dqw-megamon-calc/edit/main/data/megamons.json'
@@ -122,6 +125,7 @@ export function AdminPage() {
             twoBattles={form.twoBattles}
             canRemove={form.battles.length > 1}
             onChange={(p) => setBattle(i, p)}
+            onReplace={(nb) => setForm((f) => ({ ...f, battles: f.battles.map((x, j) => (j === i ? nb : x)) }))}
             onRemove={() => {
               if (confirm(`「${b.name || `${i + 1}体目`}」を消しますか？`))
                 setForm((f) => ({ ...f, battles: f.battles.filter((_, j) => j !== i) }))
@@ -162,6 +166,7 @@ function BattleCard({
   twoBattles,
   canRemove,
   onChange,
+  onReplace,
   onRemove,
 }: {
   step: number
@@ -169,10 +174,12 @@ function BattleCard({
   twoBattles: boolean
   canRemove: boolean
   onChange: (p: Partial<BattleForm>) => void
+  onReplace: (b: BattleForm) => void
   onRemove: () => void
 }) {
   return (
     <Section step={step} title={`${b.battle}戦目の相手${b.name ? `：${b.name}` : ''}`}>
+      <ScreenshotReader onRead={(r) => onReplace(applyScreenshot(b, r))} />
       {twoBattles && (
         <Segmented
           label="何戦目？"
@@ -217,6 +224,75 @@ function BattleCard({
         </button>
       )}
     </Section>
+  )
+}
+
+type ReadState = { kind: 'idle' } | { kind: 'busy'; msg: string } | { kind: 'done'; notes: string[] } | { kind: 'error'; msg: string }
+
+/** 「スクショから読み取る」ボタン。読み取った値を入力欄に入れる */
+function ScreenshotReader({ onRead }: { onRead: (r: Parameters<typeof applyScreenshot>[1]) => void }) {
+  const [state, setState] = useState<ReadState>({ kind: 'idle' })
+  const busy = state.kind === 'busy'
+
+  const handle = async (file: File | undefined) => {
+    if (!file) return
+    try {
+      setState({ kind: 'busy', msg: '画像を読み込み中…' })
+      const img = await fileToImage(file)
+      const ocr = await getBrowserOcr((msg) => setState({ kind: 'busy', msg }))
+      setState({ kind: 'busy', msg: '読み取り中…（数秒かかります）' })
+      const r = await readBossScreenshot(img, ocr)
+      onRead(r)
+      setState({ kind: 'done', notes: r.notes })
+    } catch (e) {
+      const msg =
+        e instanceof ScreenshotReadError
+          ? e.message
+          : `読み取りに失敗しました。通信状態を確かめて、もう一度試してください。（${e instanceof Error ? e.message : String(e)}）`
+      setState({ kind: 'error', msg })
+    }
+  }
+
+  return (
+    <div className="space-y-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3">
+      <label
+        className={
+          'flex h-12 w-full cursor-pointer items-center justify-center rounded-xl text-sm font-bold text-white ' +
+          (busy ? 'bg-indigo-300' : 'bg-indigo-600 active:bg-indigo-700')
+        }
+      >
+        {busy ? '読み取り中…' : '📷 スクショから読み取る'}
+        <input
+          type="file"
+          accept="image/*"
+          className="hidden"
+          disabled={busy}
+          onChange={(e) => {
+            void handle(e.target.files?.[0])
+            e.target.value = '' // 同じ画像をもう一度選べるように
+          }}
+        />
+      </label>
+      <p className="text-xs text-slate-600">
+        みんドラのボスの画面（画像・HP・耐性の％が入るように）を撮って選んでください。
+        <strong>テンションが上がると耐性の％が変わる</strong>ので、テンションなしの画面を使ってください。
+      </p>
+      {state.kind === 'busy' && <p className="text-xs text-indigo-800">{state.msg}</p>}
+      {state.kind === 'error' && <p className="rounded-lg bg-red-50 p-2 text-xs text-red-800">{state.msg}</p>}
+      {state.kind === 'done' && (
+        <div className="rounded-lg bg-white p-2 text-xs">
+          <p className="font-bold text-emerald-700">読み取った値を入れました。下の入力欄とスクショを見比べて確認してください。</p>
+          {state.notes.length > 0 && (
+            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-amber-900">
+              {state.notes.map((n, i) => (
+                <li key={i}>{n}</li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-1 text-slate-500">ID（半角英字）は読み取れないので、手で入れてください。</p>
+        </div>
+      )}
+    </div>
   )
 }
 
