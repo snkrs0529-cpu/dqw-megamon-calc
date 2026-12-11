@@ -72,7 +72,8 @@ export function SkillInput({
       )}
 
       <div className="rounded-xl bg-slate-50 p-3">
-        <div className="mb-2 text-sm font-bold text-slate-700">与ダメージ増加（装備・こころ・心珠の合計）</div>
+        <div className="mb-1 text-sm font-bold text-slate-700">与ダメージ増加（装備・こころ・心珠の合計）</div>
+        <p className="mb-2 text-xs text-slate-500">テンション・ゾーンがかかる前の値を入れてください（5の欄で自動で増えます）。</p>
         <div className="grid grid-cols-2 gap-3">
           <NumberField
             label="属性ダメージ"
