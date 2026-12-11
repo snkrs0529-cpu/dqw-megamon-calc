@@ -1,5 +1,5 @@
 // 画面の入力状態（localStorage に保存される）
-import type { AttackType, BonusState, BuffState, SkillElement } from './lib/damage'
+import { damageConstants, type AttackType, type BattleEffects, type BonusState, type BuffState, type SkillElement } from './lib/damage'
 
 export interface AppState {
   megamonId: string
@@ -14,6 +14,8 @@ export interface AppState {
   statCap: number
   buffs: BuffState
   bonuses: BonusState
+  /** テンション・ゾーン・職業特性・会心 */
+  effects: BattleEffects
 }
 
 export const STORAGE_KEY = 'dqw-megamon-calc:v1'
@@ -38,4 +40,5 @@ export const INITIAL_STATE: AppState = {
     charge: 'none',
   },
   bonuses: { elementPct: 0, slashMartialPct: 0, spellPct: 0, breathPct: 0, familyPct: 0 },
+  effects: damageConstants.NO_EFFECTS,
 }

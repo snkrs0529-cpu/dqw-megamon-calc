@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { BuffDebuffInput } from './components/BuffDebuffInput'
+import { EffectsInput } from './components/EffectsInput'
 import { Footer } from './components/Footer'
 import { MegamonSelector } from './components/MegamonSelector'
 import { PowerInput } from './components/PowerInput'
@@ -48,6 +49,7 @@ function Calculator({ megamons }: { megamons: Megamon[] }) {
           statValue: state.magicStat,
           buffs: state.buffs,
           bonuses: state.bonuses,
+          effects: state.effects,
         },
         target,
       ),
@@ -75,6 +77,7 @@ function Calculator({ megamons }: { megamons: Megamon[] }) {
         <PowerInput state={state} update={update} />
         <SkillInput state={state} battle={battle} update={update} />
         <BuffDebuffInput state={state} update={update} />
+        <EffectsInput state={state} update={update} />
         <ResultPanel
           result={result}
           battleName={`${megamon.name} ${battleLabel(battle)}`}

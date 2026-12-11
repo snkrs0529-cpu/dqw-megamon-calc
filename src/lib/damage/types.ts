@@ -59,6 +59,42 @@ export interface BonusState {
   familyPct: number
 }
 
+/** テンション（p=プラス、m=マイナス。p100 はスーパーハイテンション） */
+export type TensionId = 'none' | 'p5' | 'p20' | 'p50' | 'p100' | 'm5' | 'm20' | 'm50' | 'm100'
+
+/** 職業特性を選ぶための職業（ダメージに関わる特性を持つものだけ） */
+export type JobId = 'none' | 'makenshi' | 'daimadoushi' | 'godhand'
+
+/** テンション・ゾーン・職業特性・会心 */
+export interface BattleEffects {
+  tension: TensionId
+  /** 自分がゾーン状態 */
+  zone: boolean
+  /** ゾーン状態の味方に魔剣士系がいる（全属性ダメージ+45%） */
+  allyZoneMakenshi: boolean
+  /** ゾーン状態の味方に大魔道士系がいる（会心・暴走ダメージ+69%） */
+  allyZoneDaimadoushi: boolean
+  job: JobId
+  /** 魔剣士：因果の段階 0〜6 */
+  ingaStage: number
+  /** 魔剣士：フォースチャージの段階 0〜6 */
+  forceChargeStage: number
+  /** ゴッドハンド：ゴッドレイジ発動中 */
+  godRage: boolean
+  /** ゴッドハンド：騎士道精神の段階 0〜4 */
+  kishidouStage: number
+  /** そのほかの職業特性など（別枠の掛け算、％。10 なら ×1.1） */
+  otherTraitPct: number
+  /** 会心（呪文は暴走）が出たときで計算する */
+  crit: boolean
+  /** 単体1回攻撃か、全体・多段か（会心の基本倍率が変わる） */
+  critTarget: 'single' | 'multi'
+  /** 装備・こころの「会心ダメージ+○%」（呪文は暴走ダメージ） */
+  critDamagePct: number
+  /** 補助効果「会心ダメージアップ」の段階 0〜2 */
+  critUpStage: number
+}
+
 export interface DamageInput {
   attackType: AttackType
   element: SkillElement
@@ -74,6 +110,8 @@ export interface DamageInput {
   statValue: number
   buffs: BuffState
   bonuses: BonusState
+  /** テンション・ゾーン・職業特性・会心（省略時はすべて「なし」） */
+  effects?: BattleEffects
 }
 
 export interface DamageResult {
@@ -89,4 +127,6 @@ export interface DamageResult {
   warnings: string[]
   /** 掛け合わせた倍率の内訳（表示用） */
   breakdown: { label: string; value: number }[]
+  /** 与ダメ増加％のグループごとの内訳（装備・こころの％ → テンション等 → 特性などを足した合計） */
+  pctGroups: { label: string; base: number; scaled: number; extras: { label: string; pct: number }[]; total: number }[]
 }

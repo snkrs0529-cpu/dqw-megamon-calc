@@ -1,6 +1,6 @@
 // ダメージ計算の本体。画面やデータ読み込みに依存しない「純粋な関数」だけを置く。
 import * as C from './damageConstants'
-import type { DamageInput, DamageResult, DamageTarget } from './types'
+import type { BattleEffects, DamageInput, DamageResult, DamageTarget } from './types'
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 const pct = (v: number) => 1 + (Number.isFinite(v) ? v : 0) / 100
@@ -51,6 +51,49 @@ function combine(factors: number[]): number {
   return factors.reduce((p, f) => p * f, 1)
 }
 
+/**
+ * テンション・ゾーンで装備やこころの「+○%」が何倍になるか。
+ * ゾーンはテンションと重ならず、高い方だけが使われる。
+ */
+export function effectScale(effects: Pick<BattleEffects, 'tension' | 'zone'>): { factor: number; label: string } {
+  const t = C.TENSION_OPTIONS.find((o) => o.id === effects.tension) ?? C.TENSION_OPTIONS[0]
+  if (effects.zone && C.ZONE_EFFECT_FACTOR >= t.factor) return { factor: C.ZONE_EFFECT_FACTOR, label: 'ゾーン' }
+  return { factor: t.factor, label: t.id === 'none' ? '' : `テンション${t.label}` }
+}
+
+/** 「+○%」にテンション・ゾーンの倍率を掛ける（小数は0に近い方へ切り捨て） */
+export function scalePct(pctValue: number, factor: number): number {
+  const v = Number.isFinite(pctValue) ? pctValue : 0
+  return Math.trunc(v * factor + (v >= 0 ? 1e-9 : -1e-9))
+}
+
+/** 1つの「与ダメ増加」グループの内訳（装備・こころの％をテンション等で増やし、特性などの％を足す） */
+interface PctGroup {
+  label: string
+  /** 装備・こころの％（入力値） */
+  base: number
+  /** テンション・ゾーン後の％ */
+  scaled: number
+  /** 職業特性・ゾーンの職業ボーナスなどで足す％ */
+  extras: { label: string; pct: number }[]
+  total: number
+}
+
+function pctGroup(label: string, base: number, factor: number, extras: { label: string; pct: number }[]): PctGroup {
+  const scaled = scalePct(base, factor)
+  const used = extras.filter((e) => e.pct !== 0)
+  return { label, base, scaled, extras: used, total: scaled + used.reduce((s, e) => s + e.pct, 0) }
+}
+
+/** 内訳表示用の説明（例: 斬撃・体技ダメージ +115%（77%→115% ゾーン）＋ゴッドレイジ80%） */
+function describeGroup(g: PctGroup, scaleLabel: string): string {
+  const parts: string[] = []
+  if (g.scaled !== g.base) parts.push(`装備等${g.base}%→${g.scaled}%（${scaleLabel}）`)
+  else if (g.extras.length > 0) parts.push(`装備等${g.base}%`)
+  for (const e of g.extras) parts.push(`${e.label}${e.pct > 0 ? '+' : ''}${e.pct}%`)
+  return `${g.label} ${g.total >= 0 ? '+' : ''}${g.total}%` + (parts.length > 0 ? `（${parts.join('、')}）` : '')
+}
+
 /** 撃破に必要な回数 */
 export function hitsToKill(maxHp: number, damage: number): number {
   if (damage <= 0) return Infinity
@@ -90,24 +133,79 @@ export function calculateDamage(input: DamageInput, target: DamageTarget): Damag
   }
 
   // --- 2. 掛け算する補正 ---
+  const fx: BattleEffects = { ...C.NO_EFFECTS, ...input.effects }
+  const scale = effectScale(fx)
+  const traitJob = fx.job
   const factors: { label: string; value: number }[] = []
+  const groups: PctGroup[] = []
+  const addGroup = (g: PctGroup) => {
+    groups.push(g)
+    factors.push({ label: describeGroup(g, scale.label), value: 1 + g.total / 100 })
+  }
+
   if (isPhysical) {
     factors.push({ label: 'スキル倍率', value: Math.max(0, input.skillMultiplierPct) / 100 })
-    factors.push({ label: '斬撃・体技ダメージ', value: pct(bonuses.slashMartialPct) })
+    const extras: { label: string; pct: number }[] = []
+    if (traitJob === 'godhand' && fx.godRage) extras.push({ label: 'ゴッドレイジ', pct: C.GOD_RAGE_SLASH_MARTIAL_PCT })
+    if (traitJob === 'godhand') {
+      const k = clamp(Math.trunc(fx.kishidouStage), 0, C.KISHIDOU_SLASH_MARTIAL_PCT.length - 1)
+      if (k > 0) extras.push({ label: `騎士道精神${k}段階`, pct: C.KISHIDOU_SLASH_MARTIAL_PCT[k] })
+    }
+    addGroup(pctGroup('斬撃・体技ダメージ', bonuses.slashMartialPct, scale.factor, extras))
   } else if (attackType === 'spell') {
-    factors.push({ label: '呪文ダメージ', value: pct(bonuses.spellPct) })
+    addGroup(pctGroup('呪文ダメージ', bonuses.spellPct, scale.factor, []))
     const s = clamp(Math.trunc(buffs.spellStage), 0, C.SPELL_STAGE_MAX)
     factors.push({ label: '攻撃呪文威力アップ', value: 1 + C.SPELL_POWER_PER_STAGE * s })
   } else {
-    factors.push({ label: 'ブレスダメージ', value: pct(bonuses.breathPct) })
+    addGroup(pctGroup('ブレスダメージ', bonuses.breathPct, scale.factor, []))
     const s = clamp(Math.trunc(buffs.breathStage), 0, C.BREATH_STAGE_MAX)
     factors.push({ label: 'ブレス威力アップ', value: 1 + C.BREATH_POWER_PER_STAGE * s })
   }
 
   if (element !== 'none') {
-    factors.push({ label: '属性ダメージ', value: pct(bonuses.elementPct) })
+    const extras: { label: string; pct: number }[] = []
+    if (traitJob === 'makenshi') {
+      const fc = clamp(Math.trunc(fx.forceChargeStage), 0, C.FORCE_CHARGE_STAGE_MAX)
+      if (fc > 0) extras.push({ label: `フォースチャージ${fc}段階`, pct: C.FORCE_CHARGE_ELEMENT_PCT_PER_STAGE * fc })
+    }
+    if (fx.zone) {
+      const z = C.ZONE_SELF_BONUS[traitJob]?.elementPct
+      if (z) extras.push({ label: 'ゾーン職業ボーナス', pct: z })
+    }
+    if (fx.allyZoneMakenshi) extras.push({ label: '味方魔剣士のゾーン', pct: C.ZONE_ALLY_MAKENSHI_ELEMENT_PCT })
+    addGroup(pctGroup('属性ダメージ', bonuses.elementPct, scale.factor, extras))
+  } else if (fx.job === 'makenshi' && fx.forceChargeStage > 0) {
+    warnings.push('フォースチャージは属性ダメージを上げる特性なので、無属性スキルには乗りません。')
   }
-  factors.push({ label: '系統特攻', value: pct(bonuses.familyPct) })
+  addGroup(pctGroup('系統特攻', bonuses.familyPct, scale.factor, []))
+
+  // 職業特性（別枠の掛け算）
+  if (traitJob === 'makenshi') {
+    const ig = clamp(Math.trunc(fx.ingaStage), 0, C.INGA_STAGE_MAX)
+    if (ig > 0) factors.push({ label: `因果${ig}段階`, value: 1 + C.INGA_PER_STAGE * ig })
+  }
+  if (fx.otherTraitPct) factors.push({ label: 'そのほかの職業特性など', value: pct(fx.otherTraitPct) })
+
+  // 会心・暴走
+  if (fx.crit) {
+    const word = attackType === 'spell' ? '暴走' : '会心'
+    const baseCrit = fx.critTarget === 'multi' ? C.CRIT_MULTIPLIER_MULTI : C.CRIT_MULTIPLIER_SINGLE
+    const extras: { label: string; pct: number }[] = []
+    if (fx.zone) {
+      const z = C.ZONE_SELF_BONUS[traitJob]?.critDamagePct
+      if (z) extras.push({ label: 'ゾーン職業ボーナス', pct: z })
+    }
+    if (fx.allyZoneDaimadoushi) extras.push({ label: '味方大魔道士のゾーン', pct: C.ZONE_ALLY_DAIMADOUSHI_CRIT_PCT })
+    const g = pctGroup(`${word}ダメージ`, fx.critDamagePct, scale.factor, extras)
+    groups.push(g)
+    factors.push({
+      label: `${word}の一撃 ×${baseCrit}${g.total !== 0 ? ` ＋ ${describeGroup(g, scale.label)}` : ''}`,
+      value: baseCrit + g.total / 100,
+    })
+    const up = clamp(Math.trunc(fx.critUpStage), 0, C.CRIT_UP_FACTORS.length - 1)
+    if (up > 0) factors.push({ label: `補助効果 会心ダメージアップ${up}段階`, value: C.CRIT_UP_FACTORS[up] })
+    if (attackType === 'spell') warnings.push('魔力の暴走の倍率は確認できていないため、会心と同じ倍率で計算しています。')
+  }
 
   // 敵の耐性（攻撃の種類 × 属性）
   factors.push({ label: '敵の攻撃種類耐性', value: target.attackTypeMultipliers[attackType] })
@@ -144,6 +242,7 @@ export function calculateDamage(input: DamageInput, target: DamageTarget): Damag
   const max = Math.floor(baseMax * total + EPS)
 
   return {
+    pctGroups: groups.map((g) => ({ label: g.label, base: g.base, scaled: g.scaled, extras: g.extras, total: g.total })),
     min,
     max,
     hpPercentMin: (min / target.maxHp) * 100,
