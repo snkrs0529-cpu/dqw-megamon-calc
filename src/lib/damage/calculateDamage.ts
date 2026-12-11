@@ -106,24 +106,35 @@ export function calculateDamage(input: DamageInput, target: DamageTarget): Damag
   const breakdown: { label: string; value: number }[] = []
   const { attackType, element, buffs, bonuses } = input
   const isPhysical = attackType === 'slash' || attackType === 'martial'
+  const fx: BattleEffects = { ...C.NO_EFFECTS, ...input.effects }
+  const job = fx.job
+  const jobInfo = C.jobOption(job)
 
   // --- 1. 基礎ダメージ（乱数込みの最小・最大） ---
   let baseMin: number
   let baseMax: number
   if (isPhysical) {
-    const atk = buffedAttack(input.attackPower, buffs.attackStage)
-    const def = debuffedDefense(target.defense, buffs.defenseDownStage)
+    // 攻撃力アップ（バイキルトなど）と竜の血は足し算
+    const s = clamp(Math.trunc(buffs.attackStage), C.ATTACK_STAGE_MIN, C.ATTACK_STAGE_MAX)
+    const blood = job === 'dragon' ? C.RYU_NO_CHI_ATTACK_PCT[clamp(Math.trunc(fx.ryuNoChiStage), 0, C.RYU_NO_CHI_ATTACK_PCT.length - 1)] : 0
+    const atk = input.attackPower * (1 + C.ATTACK_PER_STAGE * s + blood / 100)
+    const def = fx.direct ? 0 : debuffedDefense(target.defense, buffs.defenseDownStage)
     const base = physicalBaseDamage(atk, def)
     const w = physicalRandomWidth(base)
     baseMin = Math.max(0, base - w)
     baseMax = base + w
-    breakdown.push({ label: '基礎ダメージ（攻撃力/2 − 守備力/4）', value: base })
+    breakdown.push({
+      label: fx.direct ? '基礎ダメージ（直撃：攻撃力/2、守備力は無視）' : '基礎ダメージ（攻撃力/2 − 守備力/4）',
+      value: base,
+    })
+    if (blood > 0) breakdown.push({ label: `（攻撃力に竜の血 +${blood}% を含む）`, value: Math.round(atk) })
     if (base <= 0) warnings.push('攻撃力に対して敵の守備力が高く、基礎ダメージが0以下です。')
   } else {
     const r = magicBaseRange(input.basePower)
     baseMin = r.min
     baseMax = r.max
     breakdown.push({ label: '基礎威力', value: input.basePower })
+    if (fx.direct) warnings.push('直撃は斬撃・体技だけの効果なので、計算に含めていません。')
     if (input.statCap > 0 && input.statValue > 0 && input.statValue < input.statCap) {
       const statName = attackType === 'spell' ? '攻撃魔力' : '攻撃力+きようさ'
       warnings.push(
@@ -133,78 +144,109 @@ export function calculateDamage(input: DamageInput, target: DamageTarget): Damag
   }
 
   // --- 2. 掛け算する補正 ---
-  const fx: BattleEffects = { ...C.NO_EFFECTS, ...input.effects }
   const scale = effectScale(fx)
-  const traitJob = fx.job
   const factors: { label: string; value: number }[] = []
   const groups: PctGroup[] = []
   const addGroup = (g: PctGroup) => {
     groups.push(g)
     factors.push({ label: describeGroup(g, scale.label), value: 1 + g.total / 100 })
   }
+  const zoneKind = jobInfo.zone
+  const skillZoneExtras: { label: string; pct: number }[] = []
+  if (fx.zone && zoneKind === 'skill') skillZoneExtras.push({ label: 'ゾーン職業ボーナス', pct: C.ZONE_SELF_BONUS_PCT.skill })
+  if (fx.allyZoneSkill) skillZoneExtras.push({ label: '味方のゾーン', pct: C.ZONE_ALLY_BONUS_PCT.skill })
+
+  // ドラゴンの飢餓・ドラゴニックバースト（斬撃・体技は足し算、ブレスは掛け算）
+  const dragonPcts: { label: string; pct: number }[] = []
+  if (job === 'dragon' && attackType !== 'spell') {
+    const blood = clamp(Math.trunc(fx.ryuNoChiStage), 0, C.KIGA_PCT.length - 1)
+    if (fx.kiga) dragonPcts.push({ label: '飢餓', pct: C.KIGA_PCT[blood] })
+    if (fx.dragonicBurst) {
+      const hp = clamp(Math.floor(fx.burstAllyHpPct), 0, 100)
+      dragonPcts.push({ label: `ドラゴニックバースト（味方HP${hp}%）`, pct: C.DRAGONIC_BURST_BASE_PCT + hp * C.DRAGONIC_BURST_PER_HP_PCT })
+    }
+  }
 
   if (isPhysical) {
     factors.push({ label: 'スキル倍率', value: Math.max(0, input.skillMultiplierPct) / 100 })
-    const extras: { label: string; pct: number }[] = []
-    if (traitJob === 'godhand' && fx.godRage) extras.push({ label: 'ゴッドレイジ', pct: C.GOD_RAGE_SLASH_MARTIAL_PCT })
-    if (traitJob === 'godhand') {
+    const extras = [...skillZoneExtras]
+    if (job === 'godhand' && fx.godRage) extras.push({ label: 'ゴッドレイジ', pct: C.GOD_RAGE_SLASH_MARTIAL_PCT + (fx.godRageBonusPct || 0) })
+    if (job === 'godhand') {
       const k = clamp(Math.trunc(fx.kishidouStage), 0, C.KISHIDOU_SLASH_MARTIAL_PCT.length - 1)
       if (k > 0) extras.push({ label: `騎士道精神${k}段階`, pct: C.KISHIDOU_SLASH_MARTIAL_PCT[k] })
     }
+    extras.push(...dragonPcts)
     addGroup(pctGroup('斬撃・体技ダメージ', bonuses.slashMartialPct, scale.factor, extras))
   } else if (attackType === 'spell') {
-    addGroup(pctGroup('呪文ダメージ', bonuses.spellPct, scale.factor, []))
+    addGroup(pctGroup('呪文ダメージ', bonuses.spellPct, scale.factor, skillZoneExtras))
     const s = clamp(Math.trunc(buffs.spellStage), 0, C.SPELL_STAGE_MAX)
     factors.push({ label: '攻撃呪文威力アップ', value: 1 + C.SPELL_POWER_PER_STAGE * s })
   } else {
-    addGroup(pctGroup('ブレスダメージ', bonuses.breathPct, scale.factor, []))
+    addGroup(pctGroup('ブレスダメージ', bonuses.breathPct, scale.factor, skillZoneExtras))
     const s = clamp(Math.trunc(buffs.breathStage), 0, C.BREATH_STAGE_MAX)
     factors.push({ label: 'ブレス威力アップ', value: 1 + C.BREATH_POWER_PER_STAGE * s })
+    for (const d of dragonPcts) factors.push({ label: d.label, value: 1 + d.pct / 100 })
   }
 
   if (element !== 'none') {
     const extras: { label: string; pct: number }[] = []
-    if (traitJob === 'makenshi') {
+    if (job === 'makenshi') {
       const fc = clamp(Math.trunc(fx.forceChargeStage), 0, C.FORCE_CHARGE_STAGE_MAX)
       if (fc > 0) extras.push({ label: `フォースチャージ${fc}段階`, pct: C.FORCE_CHARGE_ELEMENT_PCT_PER_STAGE * fc })
     }
-    if (fx.zone) {
-      const z = C.ZONE_SELF_BONUS[traitJob]?.elementPct
-      if (z) extras.push({ label: 'ゾーン職業ボーナス', pct: z })
-    }
-    if (fx.allyZoneMakenshi) extras.push({ label: '味方魔剣士のゾーン', pct: C.ZONE_ALLY_MAKENSHI_ELEMENT_PCT })
+    if (fx.zone && zoneKind === 'element') extras.push({ label: 'ゾーン職業ボーナス', pct: C.ZONE_SELF_BONUS_PCT.element })
+    if (fx.allyZoneElement) extras.push({ label: '味方のゾーン', pct: C.ZONE_ALLY_BONUS_PCT.element })
     addGroup(pctGroup('属性ダメージ', bonuses.elementPct, scale.factor, extras))
-  } else if (fx.job === 'makenshi' && fx.forceChargeStage > 0) {
-    warnings.push('フォースチャージは属性ダメージを上げる特性なので、無属性スキルには乗りません。')
+  } else {
+    if (job === 'makenshi' && fx.forceChargeStage > 0)
+      warnings.push('フォースチャージは属性ダメージを上げる特性なので、無属性スキルには乗りません。')
+    if (job === 'daimadoushi' && fx.forceBreakStage > 0) warnings.push('フォースブレイクは属性付きの攻撃にだけ乗ります。')
   }
-  addGroup(pctGroup('系統特攻', bonuses.familyPct, scale.factor, []))
+
+  const familyExtras: { label: string; pct: number }[] = []
+  if (job === 'majin' && fx.nedayashiMind)
+    familyExtras.push({ label: '根絶やしマインド', pct: C.NEDAYASHI_MIND_FAMILY_PCT + (fx.nedayashiBonusPct || 0) })
+  if (job === 'majin' && fx.nedayashiSkill) familyExtras.push({ label: '根絶やし', pct: C.NEDAYASHI_SKILL_FAMILY_PCT })
+  addGroup(pctGroup('系統特攻', bonuses.familyPct, scale.factor, familyExtras))
 
   // 職業特性（別枠の掛け算）
-  if (traitJob === 'makenshi') {
+  if (job === 'makenshi') {
     const ig = clamp(Math.trunc(fx.ingaStage), 0, C.INGA_STAGE_MAX)
     if (ig > 0) factors.push({ label: `因果${ig}段階`, value: 1 + C.INGA_PER_STAGE * ig })
   }
+  if (job === 'battleMaster' && attackType !== 'spell') {
+    if (fx.rage !== 'none') factors.push({ label: fx.rage === 'gekido' ? '激怒' : '怒り', value: C.RAGE_FACTORS[fx.rage] })
+    if (fx.senkiKaiho) factors.push({ label: '戦鬼解放', value: C.SENKI_KAIHO_FACTOR })
+  }
+  if (job === 'daimadoushi' && element !== 'none') {
+    const fb = clamp(Math.trunc(fx.forceBreakStage), 0, C.FORCE_BREAK_FACTORS.length - 1)
+    if (fb > 0) factors.push({ label: `フォースブレイク${fb}段階`, value: C.FORCE_BREAK_FACTORS[fb] })
+  }
   if (fx.otherTraitPct) factors.push({ label: 'そのほかの職業特性など', value: pct(fx.otherTraitPct) })
 
-  // 会心・暴走
-  if (fx.crit) {
+  // 会心・超会心・暴走
+  if (fx.critKind !== 'none') {
     const word = attackType === 'spell' ? '暴走' : '会心'
-    const baseCrit = fx.critTarget === 'multi' ? C.CRIT_MULTIPLIER_MULTI : C.CRIT_MULTIPLIER_SINGLE
+    const isSuper = fx.critKind === 'super'
+    const baseCrit = isSuper ? C.SUPER_CRIT_MULTIPLIER : fx.critTarget === 'multi' ? C.CRIT_MULTIPLIER_MULTI : C.CRIT_MULTIPLIER_SINGLE
+    const name = isSuper ? `超${word}` : word
     const extras: { label: string; pct: number }[] = []
-    if (fx.zone) {
-      const z = C.ZONE_SELF_BONUS[traitJob]?.critDamagePct
-      if (z) extras.push({ label: 'ゾーン職業ボーナス', pct: z })
+    if (job === 'majin' && fx.tsukon) {
+      if (attackType === 'breath') warnings.push('痛恨の一撃はブレスの会心には乗りません。')
+      else extras.push({ label: '痛恨の一撃', pct: (isSuper ? C.TSUKON_SUPER_CRIT_PCT : C.TSUKON_CRIT_PCT) + (fx.tsukonBonusPct || 0) })
     }
-    if (fx.allyZoneDaimadoushi) extras.push({ label: '味方大魔道士のゾーン', pct: C.ZONE_ALLY_DAIMADOUSHI_CRIT_PCT })
+    if (fx.zone && zoneKind === 'crit') extras.push({ label: 'ゾーン職業ボーナス', pct: C.ZONE_SELF_BONUS_PCT.crit })
+    if (fx.allyZoneCrit) extras.push({ label: '味方のゾーン', pct: C.ZONE_ALLY_BONUS_PCT.crit })
     const g = pctGroup(`${word}ダメージ`, fx.critDamagePct, scale.factor, extras)
     groups.push(g)
     factors.push({
-      label: `${word}の一撃 ×${baseCrit}${g.total !== 0 ? ` ＋ ${describeGroup(g, scale.label)}` : ''}`,
+      label: `${name}の一撃 ×${baseCrit}${g.total !== 0 ? ` ＋ ${describeGroup(g, scale.label)}` : ''}`,
       value: baseCrit + g.total / 100,
     })
     const up = clamp(Math.trunc(fx.critUpStage), 0, C.CRIT_UP_FACTORS.length - 1)
     if (up > 0) factors.push({ label: `補助効果 会心ダメージアップ${up}段階`, value: C.CRIT_UP_FACTORS[up] })
     if (attackType === 'spell') warnings.push('魔力の暴走の倍率は確認できていないため、会心と同じ倍率で計算しています。')
+    if (isSuper) warnings.push('超会心の倍率は2.3〜2.7倍の幅があるため、平均の2.5倍で計算しています。')
   }
 
   // 敵の耐性（攻撃の種類 × 属性）

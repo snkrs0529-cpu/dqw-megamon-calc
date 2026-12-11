@@ -62,37 +62,86 @@ export interface BonusState {
 /** テンション（p=プラス、m=マイナス。p100 はスーパーハイテンション） */
 export type TensionId = 'none' | 'p5' | 'p20' | 'p50' | 'p100' | 'm5' | 'm20' | 'm50' | 'm100'
 
-/** 職業特性を選ぶための職業（ダメージに関わる特性を持つものだけ） */
-export type JobId = 'none' | 'makenshi' | 'daimadoushi' | 'godhand'
+/** 職業（上級職・特級職） */
+export type JobId =
+  | 'none'
+  | 'battleMaster'
+  | 'kenja'
+  | 'ranger'
+  | 'mahouSenshi'
+  | 'paladin'
+  | 'superStar'
+  | 'kaizoku'
+  | 'monsterMaster'
+  | 'godhand'
+  | 'daimadoushi'
+  | 'daishinkan'
+  | 'ninja'
+  | 'makenshi'
+  | 'mamoribito'
+  | 'dragon'
+  | 'tenchiRaimei'
+  | 'majin'
+  | 'tokiwatari'
+  | 'madan'
 
-/** テンション・ゾーン・職業特性・会心 */
+/** 会心の種類 */
+export type CritKind = 'none' | 'crit' | 'super'
+
+/** テンション・ゾーン・職業特性・会心など */
 export interface BattleEffects {
   tension: TensionId
-  /** 自分がゾーン状態 */
+  /** 自分がゾーン状態（職業ボーナスは job から自動で決まる） */
   zone: boolean
-  /** ゾーン状態の味方に魔剣士系がいる（全属性ダメージ+45%） */
-  allyZoneMakenshi: boolean
-  /** ゾーン状態の味方に大魔道士系がいる（会心・暴走ダメージ+69%） */
-  allyZoneDaimadoushi: boolean
+  /** ゾーン状態の味方に「スキルダメージ+45%」の職業がいる */
+  allyZoneSkill: boolean
+  /** ゾーン状態の味方に「全属性ダメージ+45%」の職業がいる */
+  allyZoneElement: boolean
+  /** ゾーン状態の味方に「会心・暴走ダメージ+69%」の職業がいる */
+  allyZoneCrit: boolean
   job: JobId
-  /** 魔剣士：因果の段階 0〜6 */
-  ingaStage: number
-  /** 魔剣士：フォースチャージの段階 0〜6 */
-  forceChargeStage: number
-  /** ゴッドハンド：ゴッドレイジ発動中 */
-  godRage: boolean
-  /** ゴッドハンド：騎士道精神の段階 0〜4 */
-  kishidouStage: number
-  /** そのほかの職業特性など（別枠の掛け算、％。10 なら ×1.1） */
-  otherTraitPct: number
-  /** 会心（呪文は暴走）が出たときで計算する */
-  crit: boolean
+
+  /** 直撃（敵の守備力を無視。斬撃・体技のみ） */
+  direct: boolean
+  /** 会心（呪文は暴走）の種類 */
+  critKind: CritKind
   /** 単体1回攻撃か、全体・多段か（会心の基本倍率が変わる） */
   critTarget: 'single' | 'multi'
   /** 装備・こころの「会心ダメージ+○%」（呪文は暴走ダメージ） */
   critDamagePct: number
   /** 補助効果「会心ダメージアップ」の段階 0〜2 */
   critUpStage: number
+
+  // --- 魔剣士 ---
+  ingaStage: number
+  forceChargeStage: number
+  // --- ゴッドハンド ---
+  godRage: boolean
+  /** レイジの威力をこころ道・こころで上乗せした分（％） */
+  godRageBonusPct: number
+  kishidouStage: number
+  // --- バトルマスター ---
+  rage: 'none' | 'ikari' | 'gekido'
+  senkiKaiho: boolean
+  // --- 大魔道士 ---
+  forceBreakStage: number
+  // --- 魔人 ---
+  tsukon: boolean
+  /** 痛恨の一撃の会心ダメージ倍率をこころ道で上乗せした分（％） */
+  tsukonBonusPct: number
+  nedayashiMind: boolean
+  /** 根絶やしマインドの系統ダメージ倍率をこころ道で上乗せした分（％） */
+  nedayashiBonusPct: number
+  nedayashiSkill: boolean
+  // --- ドラゴン ---
+  ryuNoChiStage: number
+  kiga: boolean
+  dragonicBurst: boolean
+  /** ドラゴニックバースト：自分以外の味方の残りHP（％） */
+  burstAllyHpPct: number
+
+  /** そのほかの職業特性など（別枠の掛け算、％） */
+  otherTraitPct: number
 }
 
 export interface DamageInput {

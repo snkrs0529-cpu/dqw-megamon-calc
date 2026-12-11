@@ -177,72 +177,160 @@ export const TENSION_OPTIONS: TensionOption[] = [
 ]
 
 // -----------------------------------------------------------------------------
-// 10. ゾーン
+// 10. 職業とゾーン
 // 出典: https://9db.jp/dqwalk/data/18333 （スキルの効果・ゾーンの解説）
 //   ・自分がゾーン状態: テンションと同じ「+○%」の特殊効果が1.5倍（斬撃+77%→+115%）
-//   ・テンションとは重ねがけされず、高い方だけが適用（テンション-100の0.05倍もゾーンの1.5倍で上書き）
-//   ・職業ボーナス（自分がゾーン）: 魔剣士 全属性ダメージ+150% / 大魔道士 会心・暴走ダメージ+230%
-//   ・ゾーン状態の味方からの職業ボーナス: 魔剣士系 全属性ダメージ+45% / 大魔道士系 会心・暴走ダメージ+69%
+//   ・テンションとは重ねがけされず、高い方だけが適用（テンション-100の0.05倍もゾーンで上書き）
+//   ・職業ボーナス（自分がゾーン／ゾーン中の味方から）は職業ごとに次の4種類:
+//       スキルダメージ +150% / +45%   … ゴッドハンド・ドラゴン・時渡りの剣士・バトルマスター・スーパースター
+//       全属性ダメージ +150% / +45%   … 魔剣士・天地雷鳴士・魔弾の剣士・魔法戦士
+//       会心・暴走ダメージ +230% / +69% … 大魔道士・魔人・海賊・まものマスター
+//       会心・暴走率 +40% / +12%      … 大神官・ニンジャ・守り人・賢者・レンジャー・パラディン（ダメージ計算には影響なし）
+//   ・同じ職業どうしのボーナスは重ならない
 // 【未確認】職業ボーナスを足す順番（1.5倍した後に足すと仮定。出典の「別に加算」から）。
+// 【未確認】「スキルダメージ」が呪文・ブレスにも同じように足されるか（足されると仮定）。
 // -----------------------------------------------------------------------------
 export const ZONE_EFFECT_FACTOR = 1.5
-export const ZONE_SELF_BONUS: Partial<Record<JobId, { elementPct?: number; critDamagePct?: number }>> = {
-  makenshi: { elementPct: 150 },
-  daimadoushi: { critDamagePct: 230 },
+
+export type ZoneBonusKind = 'skill' | 'element' | 'crit' | 'rate'
+
+export interface JobOption {
+  id: JobId
+  label: string
+  /** ゾーンの職業ボーナスの種類 */
+  zone: ZoneBonusKind | null
+  tier: '上級職' | '特級職' | ''
 }
-export const ZONE_ALLY_MAKENSHI_ELEMENT_PCT = 45
-export const ZONE_ALLY_DAIMADOUSHI_CRIT_PCT = 69
+
+export const JOBS: JobOption[] = [
+  { id: 'none', label: '選ばない', zone: null, tier: '' },
+  { id: 'battleMaster', label: 'バトルマスター', zone: 'skill', tier: '上級職' },
+  { id: 'kenja', label: '賢者', zone: 'rate', tier: '上級職' },
+  { id: 'ranger', label: 'レンジャー', zone: 'rate', tier: '上級職' },
+  { id: 'mahouSenshi', label: '魔法戦士', zone: 'element', tier: '上級職' },
+  { id: 'paladin', label: 'パラディン', zone: 'rate', tier: '上級職' },
+  { id: 'superStar', label: 'スーパースター', zone: 'skill', tier: '上級職' },
+  { id: 'kaizoku', label: '海賊', zone: 'crit', tier: '上級職' },
+  { id: 'monsterMaster', label: 'まものマスター', zone: 'crit', tier: '上級職' },
+  { id: 'godhand', label: 'ゴッドハンド', zone: 'skill', tier: '特級職' },
+  { id: 'daimadoushi', label: '大魔道士', zone: 'crit', tier: '特級職' },
+  { id: 'daishinkan', label: '大神官', zone: 'rate', tier: '特級職' },
+  { id: 'ninja', label: 'ニンジャ', zone: 'rate', tier: '特級職' },
+  { id: 'makenshi', label: '魔剣士', zone: 'element', tier: '特級職' },
+  { id: 'mamoribito', label: '守り人', zone: 'rate', tier: '特級職' },
+  { id: 'dragon', label: 'ドラゴン', zone: 'skill', tier: '特級職' },
+  { id: 'tenchiRaimei', label: '天地雷鳴士', zone: 'element', tier: '特級職' },
+  { id: 'majin', label: '魔人', zone: 'crit', tier: '特級職' },
+  { id: 'tokiwatari', label: '時渡りの剣士', zone: 'skill', tier: '特級職' },
+  { id: 'madan', label: '魔弾の剣士', zone: 'element', tier: '特級職' },
+]
+
+export const ZONE_SELF_BONUS_PCT: Record<Exclude<ZoneBonusKind, 'rate'>, number> = { skill: 150, element: 150, crit: 230 }
+export const ZONE_ALLY_BONUS_PCT: Record<Exclude<ZoneBonusKind, 'rate'>, number> = { skill: 45, element: 45, crit: 69 }
+
+export function jobOption(id: JobId): JobOption {
+  return JOBS.find((j) => j.id === id) ?? JOBS[0]
+}
 
 // -----------------------------------------------------------------------------
-// 11. 職業固有特性（ダメージに関わり、効果の中身が分かっているものだけ）
-// 出典: https://9db.jp/dqwalk/data/9459 （ゴドハン・魔剣士の職業固有特性・物理攻撃編）の計算表から読み取り
-//   魔剣士 因果: 別枠の補正が 1段階ごとに+20%（1段 ×1.2 … 6段 ×2.2）
-//   魔剣士 フォースチャージ: 属性ダメージが 1段階ごとに+30%（属性ダメージの％に足す）
-//   ゴッドハンド ゴッドレイジ: 斬撃ダメージ +80%（斬撃補正 179%→259%）
-//   ゴッドハンド 騎士道精神: 斬撃ダメージ 1段 +40% / 2段 +50% / 3段 +60% / 4段 +70%
-// 呪文編: https://9db.jp/dqwalk/data/9461 （フォースチャージ・因果は呪文でも同じように伸びる）
-// 【未確認】ゴッドレイジ・騎士道精神が体技・ブレスにも乗るか（斬撃・体技に乗ると仮定。ブレスには乗せない）。
-// 【未確認】ここにない特性（剣魔合一、フォースブラスト、魔響の詠唱、戦鬼解放など）の効き方。
+// 11. 職業固有特性（ダメージに関わり、効き方が分かっているもの）
+// 魔剣士（出典: https://9db.jp/dqwalk/data/9459 の計算表、https://9db.jp/dqwalk/data/15199）
+//   因果: 別枠の補正が 1段階ごとに+20%（1段 ×1.2 … 6段 ×2.2）
+//   フォースチャージ: 属性ダメージに 1段階ごとに+30%（30〜180%）
+// ゴッドハンド（出典: https://9db.jp/dqwalk/data/15199 「レイジ威力UP（通常40%）こころ道+75% こころ+25%」、
+//                    https://9db.jp/dqwalk/data/9459）
+//   ゴッドレイジ: 斬撃・体技ダメージに 40% ＋ こころ道・こころの上乗せ分 を足す
+//   騎士道精神: 斬撃・体技ダメージに 1段 +40% / 2段 +50% / 3段 +60% / 4段 +70%
+// バトルマスター（出典: https://9db.jp/dqwalk/data/5687 戦鬼解放・激怒の倍率）
+//   怒り ×1.5 / 激怒 ×1.75（斬撃・体技・ブレス）、戦鬼解放 ×1.35
+// 大魔道士（出典: https://9db.jp/dqwalk/data/9461 、2026/3 の大魔道士強化後の値は
+//          みんドラ質問掲示板 https://9db.jp/dqwalk/comment/2092019 の回答による）
+//   フォースブレイク: 属性ダメージ（属性付きの攻撃）に 1段階 ×1.3 / 2段階 ×1.6（強化前は ×1.2 / ×1.4）
+// 魔人（出典: https://9db.jp/dqwalk/data/8888 、https://9db.jp/dqwalk/data/15199）
+//   痛恨の一撃: スキルの会心・超会心の倍率に +50%（超会心は +100%）を足す。こころ道で最大+50%上乗せ。
+//               通常攻撃とブレスの会心は対象外
+//   根絶やしマインド: 系統ダメージに 60% を足す（こころ道で +60% / +120% 上乗せ）
+//   根絶やし（固有スキル）: 系統ダメージに 300% を足す
+// ドラゴン（出典: https://9db.jp/dqwalk/data/11150 、2025/7 の強化後）
+//   竜の血: 攻撃力 2段 +10% / 3段 +20% / 4段 +40% / 5段 +60%（バイキルトなどの攻撃力アップと足し算）
+//   飢餓: 斬撃・体技・ブレスダメージ 1〜3段 +25% / 4段 +35% / 5段 +50%
+//         （斬撃・体技は他のダメージ増加と足し算、ブレスは掛け算）
+//   ドラゴニックバースト: 斬撃・体技・ブレスダメージ +50% ＋ 自分以外の味方の残りHP(%)×3（最大+300%）
+// 【未確認】飢餓の2〜3段階の値（1段階と同じ+25%と仮定）。
+// 【未確認】ドラゴニックバーストの％が足し算か掛け算か（飢餓と同じく、斬撃・体技は足し算、ブレスは掛け算と仮定）。
+// 【未確認】ゴッドレイジ・騎士道精神がブレスにも乗るか（乗せていない）。
+// 【未確認】職業特性で足す％にテンション・ゾーンが掛かるか（掛からないと仮定）。
+// 【未確認】ここにない特性（剣魔合一、魔響の詠唱、天地雷鳴士・時渡りの剣士・魔弾の剣士の特性など）。
 //           画面の「そのほかの職業特性」欄に別枠の％として入れてもらう。
 // -----------------------------------------------------------------------------
 export const INGA_STAGE_MAX = 6
 export const INGA_PER_STAGE = 0.2
 export const FORCE_CHARGE_STAGE_MAX = 6
 export const FORCE_CHARGE_ELEMENT_PCT_PER_STAGE = 30
-export const GOD_RAGE_SLASH_MARTIAL_PCT = 80
+export const GOD_RAGE_SLASH_MARTIAL_PCT = 40
 /** 騎士道精神の段階ごとの斬撃ダメージ（％、添字＝段階） */
 export const KISHIDOU_SLASH_MARTIAL_PCT = [0, 40, 50, 60, 70]
+export const RAGE_FACTORS = { none: 1, ikari: 1.5, gekido: 1.75 } as const
+export const SENKI_KAIHO_FACTOR = 1.35
+export const FORCE_BREAK_FACTORS = [1, 1.3, 1.6]
+export const TSUKON_CRIT_PCT = 50
+export const TSUKON_SUPER_CRIT_PCT = 100
+export const NEDAYASHI_MIND_FAMILY_PCT = 60
+export const NEDAYASHI_SKILL_FAMILY_PCT = 300
+/** 竜の血の段階ごとの攻撃力アップ（％、添字＝段階） */
+export const RYU_NO_CHI_ATTACK_PCT = [0, 0, 10, 20, 40, 60]
+/** 飢餓の竜の血の段階ごとのダメージアップ（％、添字＝段階。0段階でも飢餓なら1段階扱い） */
+export const KIGA_PCT = [25, 25, 25, 25, 35, 50]
+export const DRAGONIC_BURST_BASE_PCT = 50
+export const DRAGONIC_BURST_PER_HP_PCT = 3
 
 // -----------------------------------------------------------------------------
-// 12. 会心の一撃・魔力の暴走
+// 12. 会心の一撃・超会心・魔力の暴走・直撃
 // 出典: https://9db.jp/dqwalk/data/17200 （会心ダメージの発生率・威力を上げるコツ）
 //        https://9db.jp/dqwalk/data/6582 （超会心の倍率｜会心のダメージ計算式）
-//   ・会心倍率: 単体1回攻撃 1.6倍 / 全体・多段 平均約1.8倍（1.6〜2.0倍）
+//        https://9db.jp/dqwalk/data/8232 （バトルの特殊効果「直撃」）
+//   ・会心倍率: 単体1回 1.6倍 / 全体・多段 1.6〜2.0倍（平均1.8倍）/ 超会心 2.3〜2.7倍（平均2.5倍）
 //   ・計算式: 基礎ダメージ（攻撃力/2 − 守備力/4）× スキル倍率 × 会心倍率 × 各種補正
-//     → 守備力は無視されない
 //   ・装備・こころの「会心ダメージ+○%」は会心倍率に足し算（1.6 + 5% = 1.65倍）
 //   ・補助効果「会心ダメージアップ」は総ダメージに掛け算（1段階 ×1.4 / 2段階 ×1.8）
-// 【未確認】魔力の暴走（呪文）の倍率。会心と同じ1.6倍（全体・多段は1.8倍）と仮定。
-// 【未確認】超会心・超暴走、痛恨は含めていない。
+//   ・直撃: 敵の守備力を無視（基礎ダメージの守備力の項が0）。別の倍率はない。会心と同時に起こる
+// 【未確認】魔力の暴走（呪文）の倍率。会心と同じと仮定。
+// 【未確認】超会心の倍率は平均値（2.5倍）を使う。超会心のときの会心ダメージ+%の扱いは会心と同じと仮定。
 // -----------------------------------------------------------------------------
 export const CRIT_MULTIPLIER_SINGLE = 1.6
 export const CRIT_MULTIPLIER_MULTI = 1.8
+export const SUPER_CRIT_MULTIPLIER = 2.5
 export const CRIT_UP_FACTORS = [1, 1.4, 1.8]
 
 /** テンション・ゾーン・特性・会心がすべて「なし」 */
 export const NO_EFFECTS: BattleEffects = {
   tension: 'none',
   zone: false,
-  allyZoneMakenshi: false,
-  allyZoneDaimadoushi: false,
+  allyZoneSkill: false,
+  allyZoneElement: false,
+  allyZoneCrit: false,
   job: 'none',
-  ingaStage: 0,
-  forceChargeStage: 0,
-  godRage: false,
-  kishidouStage: 0,
-  otherTraitPct: 0,
-  crit: false,
+  direct: false,
+  critKind: 'none',
   critTarget: 'single',
   critDamagePct: 0,
   critUpStage: 0,
+  ingaStage: 0,
+  forceChargeStage: 0,
+  godRage: false,
+  godRageBonusPct: 0,
+  kishidouStage: 0,
+  rage: 'none',
+  senkiKaiho: false,
+  forceBreakStage: 0,
+  tsukon: false,
+  tsukonBonusPct: 0,
+  nedayashiMind: false,
+  nedayashiBonusPct: 0,
+  nedayashiSkill: false,
+  ryuNoChiStage: 0,
+  kiga: false,
+  dragonicBurst: false,
+  burstAllyHpPct: 100,
+  otherTraitPct: 0,
 }

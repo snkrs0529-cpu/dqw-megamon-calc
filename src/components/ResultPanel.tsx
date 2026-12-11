@@ -98,7 +98,7 @@ export function ResultPanel({
       </details>
 
       <p className="rounded-xl border border-slate-200 p-3 text-xs text-slate-600">
-        ※ 表示している数値は攻略サイトの検証をもとにした<strong>推定値</strong>です。超会心・超暴走、一部の職業特性、
+        ※ 表示している数値は攻略サイトの検証をもとにした<strong>推定値</strong>です。超暴走、一部の職業特性、
         敵のバフなどは含まれておらず、実際のダメージとは異なる場合があります。
       </p>
     </Section>
