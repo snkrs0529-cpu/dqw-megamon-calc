@@ -11,7 +11,7 @@
 import type { AttackType, Element9 } from '../damage/types'
 import { ATTACK_TYPE_LABELS, ELEMENT_LABELS } from '../data/megamonSchema'
 import { assignLabels, colorFeature, crop, findBossCard, scaleUp, whiteTextToBlack, type Rect, type RgbaImage } from './image'
-import { ATTACK_ICON_REFS, ELEMENT_ICON_REFS, ICON_MATCH_WARN, ICON_OFFSET } from './iconRefs'
+import { ATTACK_ICON_REFS, ELEMENT_ICON_REFS, ICON_MATCH_WARN, ICON_OFFSET, ICON_SIZE } from './iconRefs'
 
 export interface OcrLine {
   text: string
@@ -60,12 +60,20 @@ function editDistance(a: string, b: string): number {
   return dp[A.length][B.length]
 }
 
-/** 読んだ系統を、一覧のいちばん近いものに直す（1文字違いまで）。?/？ は同じとみなす */
+/** 形が似ていて読み間違えやすい字 */
+const CONFUSABLE: Record<string, string> = { 島: '鳥', 烏: '鳥', 夫: '悪' }
+
+/**
+ * 読んだ系統を、一覧のいちばん近いものに直す（1文字違いまで）。
+ * 同じくらい近い候補が2つ以上あるときは、決めずに undefined を返す。
+ */
 export function snapFamily(read: string): string | undefined {
-  const t = read.replace(/\?/g, '？')
+  const t = [...read.replace(/\?/g, '？')].map((c) => CONFUSABLE[c] ?? c).join('')
   if (KNOWN_FAMILIES.includes(t)) return t
-  const best = KNOWN_FAMILIES.map((f) => [f, editDistance(t, f)] as const).sort((x, y) => x[1] - y[1])[0]
-  return best[1] <= 1 ? best[0] : undefined
+  const scored = KNOWN_FAMILIES.map((f) => [f, editDistance(t, f)] as const).sort((x, y) => x[1] - y[1])
+  if (scored[0][1] > 1) return undefined
+  if (scored[1] && scored[1][1] === scored[0][1]) return undefined
+  return scored[0][0]
 }
 
 // ---------------------------------------------------------------------------
@@ -146,9 +154,31 @@ export async function readBossScreenshot(img: RgbaImage, ocr: OcrEngine): Promis
     .sort((a, b) => a.bbox.y0 - b.bbox.y0)[0]
   if (nameLine) {
     const r = box(nameLine)
-    reading.name = (await ocr.readLine(scaleUp(crop(bw, padded(r, 6)), 2))).replace(/\s+/g, '') || nameLine.text.replace(/\s+/g, '')
-    const famRect: Rect = { x: Math.max(0, r.x - 10), y: r.y + r.h + 4, w: W * 0.3, h: r.h * 1.4 }
-    const fam = (await ocr.readLine(scaleUp(crop(bw, famRect), 2))).replace(/\s+/g, '')
+    // 「幻界の諸侯(グラコス)」のようにカッコ付きなら、カッコの中を相手の名前にする
+    const full = nameLine.text.replace(/\s+/g, '')
+    const inner = full.match(/[(（]([^()（）]+)[)）]?$/)
+    reading.name = inner ? inner[1] : full
+    // 系統は名前のすぐ下の行。最初の文字探しで見つかっていればそれを使い、なければその場所を読み直す
+    const famLine = lines.find(
+      (l) => l !== nameLine && l.bbox.x0 < W * 0.15 && l.bbox.y0 >= r.y + r.h * 0.5 && l.bbox.y0 < r.y + r.h * 2 && !/\d/.test(l.text),
+    )
+    // 系統の候補：最初の文字探しの結果 → その行を拡大して読み直し → 名前のすぐ下を拡大して読み直し
+    const readFamAt = async (rect: Rect) => (await ocr.readLine(scaleUp(crop(bw, rect), 2))).replace(/\s+/g, '')
+    const below: Rect = { x: Math.max(0, r.x - 10), y: r.y + r.h + 4, w: W * 0.3, h: r.h * 1.4 }
+    const tries: (() => Promise<string>)[] = [
+      async () => (famLine ? famLine.text.replace(/\s+/g, '') : ''),
+      async () => (famLine ? readFamAt(padded(box(famLine), 6)) : ''),
+      () => readFamAt(below),
+    ]
+    let fam = ''
+    for (const t of tries) {
+      const v = await t()
+      if (!fam && v) fam = v // どれも系統として読めなければ、最初に読めたものを見せる
+      if (snapFamily(v)) {
+        fam = v
+        break
+      }
+    }
     const snapped = snapFamily(fam)
     if (snapped) {
       reading.family = snapped
@@ -207,9 +237,10 @@ export async function readBossScreenshot(img: RgbaImage, ocr: OcrEngine): Promis
     return reading
   }
 
-  // 文字の高さがほかより極端に小さいもの（アイコンの模様などの誤検出）を捨てる
+  // 文字の高さがほかと極端に違うもの（アイコンやボスの絵の模様などの誤検出）を捨てる
   const medH = [...items].sort((a, b) => a.h - b.h)[Math.floor(items.length / 2)].h
-  const valid = items.filter((i) => i.h >= medH * 0.6)
+  // （数字が読めたものは、ボスの絵の武器などが重なって行が高く見えるだけのことがあるので、上限は見ない）
+  const valid = items.filter((i) => i.h >= medH * 0.6 && (i.value !== undefined || i.h <= medH * 1.6))
   // 右端の位置で、右の列（属性）と左の列（攻撃の種類）に分ける
   const maxRight = Math.max(...valid.map((i) => i.right))
   const elementItems = valid.filter((i) => i.right > maxRight - medH * 2).sort((a, b) => a.cy - b.cy)
@@ -223,7 +254,7 @@ export async function readBossScreenshot(img: RgbaImage, ocr: OcrEngine): Promis
     // アイコンは、列の右端（％の右端）から一定の距離だけ左にある。距離は文字の高さに比例する。
     // 列ごとに同じ位置を使う（行ごとの文字の高さは「1」の有無などで少しぶれるため）
     const colRight = Math.max(...use.map((i) => i.right))
-    const size = 1.4 * medH
+    const size = ICON_SIZE * medH
     const feats = use.map((i) => colorFeature(crop(color, { x: colRight - ICON_OFFSET * medH - size / 2, y: i.cy - size / 2, w: size, h: size })))
     use.forEach((item, n) => reading.icons.push({ column: refs === (ELEMENT_ICON_REFS as unknown) ? 'element' : 'attack', value: item.value, feature: feats[n] }))
     const { labels, cost } = assignLabels(feats, refs)

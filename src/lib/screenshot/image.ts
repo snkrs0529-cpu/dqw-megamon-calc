@@ -33,32 +33,46 @@ function longestRun(values: number[], test: (v: number) => boolean): [number, nu
 
 /**
  * ボスの情報が載っている「暗い背景の枠」を探す。
- * 行ごと・列ごとに暗い画素の割合を数え、いちばん長く暗い部分を枠とみなす。
+ * 真ん中はボスの絵（明るいこともある）なので、枠の左端と右端の帯が暗い行を探す。
+ * 名前の文字で途切れることがあるので、短いすき間はつなげて考える。
  */
 export function findBossCard(img: RgbaImage): Rect | null {
   const { width: w, height: h, data } = img
   const isDark = (x: number, y: number) => lum(data, (y * w + x) * 4) < 110
-
-  const x0 = Math.floor(w / 4)
-  const x1 = Math.floor((w * 3) / 4)
-  const rowRatio: number[] = []
-  for (let y = 0; y < h; y++) {
+  const bandRatio = (y: number, from: number, to: number) => {
+    const x0 = Math.floor(w * from)
+    const x1 = Math.floor(w * to)
     let n = 0
-    for (let x = x0; x < x1; x += 2) if (isDark(x, y)) n++
-    rowRatio.push(n / ((x1 - x0) / 2))
+    for (let x = x0; x < x1; x++) if (isDark(x, y)) n++
+    return n / Math.max(1, x1 - x0)
   }
-  const rows = longestRun(rowRatio, (v) => v > 0.6)
+
+  const rowOk: number[] = []
+  for (let y = 0; y < h; y++) rowOk.push(bandRatio(y, 0.03, 0.15) > 0.4 && bandRatio(y, 0.85, 0.97) > 0.4 ? 1 : 0)
+  // 短いすき間（名前の文字など）を埋める
+  const maxGap = Math.round(h * 0.035)
+  let lastOk = -1
+  for (let y = 0; y < h; y++) {
+    if (!rowOk[y]) continue
+    if (lastOk >= 0 && y - lastOk > 1 && y - lastOk <= maxGap) for (let k = lastOk + 1; k < y; k++) rowOk[k] = 1
+    lastOk = y
+  }
+  const rows = longestRun(rowOk, (v) => v === 1)
   if (!rows || rows[1] - rows[0] < h * 0.12) return null
 
-  const colRatio: number[] = []
-  for (let x = 0; x < w; x++) {
+  // 左右の端：暗い画素が半分以上ある列を、外側から探す
+  const colRatio = (x: number) => {
     let n = 0
-    for (let y = rows[0]; y < rows[1]; y += 2) if (isDark(x, y)) n++
-    colRatio.push(n / ((rows[1] - rows[0]) / 2))
+    let c = 0
+    for (let y = rows[0]; y < rows[1]; y += 2, c++) if (isDark(x, y)) n++
+    return n / c
   }
-  const cols = longestRun(colRatio, (v) => v > 0.5)
-  if (!cols || cols[1] - cols[0] < w * 0.5) return null
-  return { x: cols[0], y: rows[0], w: cols[1] - cols[0], h: rows[1] - rows[0] }
+  let left = 0
+  while (left < w && colRatio(left) <= 0.5) left++
+  let right = w - 1
+  while (right > left && colRatio(right) <= 0.5) right--
+  if (right - left < w * 0.5) return null
+  return { x: left, y: rows[0], w: right - left + 1, h: rows[1] - rows[0] }
 }
 
 /** 画像の一部を切り出す */

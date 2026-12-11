@@ -68,6 +68,10 @@ describe('snapFamily', () => {
     expect(snapFamily('夫魔系')).toBe('悪魔系')
     expect(snapFamily('??？？系')).toBe('？？？？系')
   })
+  it('似た字の読み間違い（島→鳥）は直し、候補が複数あるときは決めない', () => {
+    expect(snapFamily('島系')).toBe('鳥系')
+    expect(snapFamily('亀系')).toBeUndefined() // 鳥系・虫系・水系… どれとも1文字違い
+  })
   it('離れすぎていれば直さない', () => {
     expect(snapFamily('あいうえ')).toBeUndefined()
   })
