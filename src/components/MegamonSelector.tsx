@@ -84,8 +84,19 @@ export function MegamonSelector({
         <a href={megamon.sourceUrl} target="_blank" rel="noreferrer" className="text-indigo-600 underline">
           {new URL(megamon.sourceUrl).hostname}
         </a>
-        （{megamon.updatedAt} 時点）
+        （最終確認日：{megamon.updatedAt}）
       </p>
+
+      {megamon.needsReview && megamon.needsReview.length > 0 && (
+        <details className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
+          <summary className="font-bold">要確認のデータがあります（{megamon.needsReview.length}件）</summary>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            {megamon.needsReview.map((r, i) => (
+              <li key={i}>{r}</li>
+            ))}
+          </ul>
+        </details>
+      )}
     </Section>
   )
 }

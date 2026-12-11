@@ -19,6 +19,7 @@
 8. [未確認事項](#8-未確認事項)
 9. [ディレクトリ構成](#9-ディレクトリ構成)
 10. [出典](#10-出典)
+11. [データの自動取得について（利用規約の確認結果）](#11-データの自動取得について利用規約の確認結果)
 
 ---
 
@@ -136,6 +137,8 @@ npm test
 
 データは `data/megamons.json` の1ファイルだけです。ここにメガモンを1体追記すると、アプリの選択肢に自動で出てきます（プログラムの変更は不要）。
 
+> **いちばん簡単なのは、アプリの入力画面を使う方法です（[5-4](#5-4-入力画面を使って追加修正するおすすめ)）。** JSONを手で書く必要がなく、スマホだけで完結します。
+
 ### 5-1. 追記の例
 
 `"megamons": [ ... ]` の中の最後のメガモンの `}` の後ろに `,` を付けて、次のようなブロックを足します。
@@ -174,7 +177,8 @@ npm test
 | `name` | ○ | 表示名 |
 | `eventName` | ○ | イベント名 |
 | `sourceUrl` | ○ | データの出典 URL |
-| `updatedAt` | ○ | データの最終更新日（`YYYY-MM-DD`） |
+| `updatedAt` | ○ | データを最後に確認した日（`YYYY-MM-DD`）。アプリに「最終確認日」として表示 |
+| `needsReview` | | 要確認の項目の説明（文字のリスト）。入力画面が自動で付ける。あればアプリに「要確認」と表示 |
 | `battles` | ○ | 戦う相手のリスト。2連戦なら1戦目・2戦目を並べる。1戦目が複数パターン（例：グラコス or ジャミラス）ならそれぞれ書く |
 
 **戦う相手（`battles` の中）**
@@ -211,6 +215,49 @@ npm test
 
 1. `npm test` を実行して全件成功することを確認（JSON の書き間違いがあれば、どの項目が悪いかが表示されます）
 2. `npm run dev` で開き、選択肢に出ることを確認
+
+### 5-4. 入力画面を使って追加・修正する（おすすめ）
+
+攻略サイトのページを見ながら手で入力すると、`data/megamons.json` の中身を作ってくれる管理用の画面です。
+
+**開き方**：アプリの一番下の「メガモン情報の入力（管理用）」を押す（URLの末尾に `#admin` を付けても開けます）
+
+1. 「読み込み」で、新しく入力するか、登録済みのメガモンを直すかを選ぶ
+2. 攻略サイトのページを見ながら、メガモン名・出典URL・2連戦かどうか・相手ごとのHP／守備力／系統／耐性を入れる
+   - 数字は「1,000,000」「260万」のどちらでもOK
+   - 耐性は記号を選ぶか倍率（例：`0.5`）を入れる。倍率だけ入れれば記号は自動で決まる
+3. 「チェック結果」を見る
+   - **未入力・入力ミス（赤）**：直すまでJSONは作られません
+   - **要確認（黄）**：HPや守備力が不自然な値、記号と倍率の食い違いなど。JSONは作られ、`needsReview` に一覧が入り、アプリの画面にも「要確認」と出ます
+4. 「megamons.json 全体」を「コピー」→ 画面に出る「GitHubの編集画面」を開き、中身を全部消して貼り付け →「Commit changes」
+5. 数分で GitHub Pages に自動で反映されます（テストに通らない場合は反映されません）
+
+入力途中の内容はその端末のブラウザに自動保存されます。
+
+### 5-5. 手で直した値を優先させる（overrides.json）
+
+`data/megamons.json` を丸ごと書き換えずに、一部の値だけを手で直したいときは `data/overrides.json` に書きます。**ここに書いた値は `megamons.json` より優先されます。**
+
+```json
+{
+  "overrides": {
+    "genkai-no-shokou": {
+      "battles": {
+        "duran": {
+          "maxHp": 1500000,
+          "elementResist": { "mera": "△" },
+          "elementMultipliers": { "mera": 0.8 }
+        }
+      }
+    }
+  }
+}
+```
+
+- 外側のキーがメガモンの `id`、`battles` の中のキーが戦闘の `id` です
+- 書いた項目だけが置き換わります（耐性・倍率は書いた属性だけ）
+- `megamons.json` に無い `id` を書くと、打ち間違いに気づけるようエラーになります
+- 直した値が `megamons.json` 側にも反映できたら、`overrides.json` からは消してください
 
 ---
 
@@ -377,9 +424,13 @@ git push
 ```
 dqw-megamon-calc/
 ├─ data/
-│  └─ megamons.json            … メガモンのデータ（ここに追記すると選択肢に出る）
+│  ├─ megamons.json            … メガモンのデータ（ここに追記すると選択肢に出る）
+│  └─ overrides.json           … 手で直した値（megamons.json より優先）
 ├─ src/
-│  ├─ main.tsx / App.tsx       … アプリの入口と画面全体
+│  ├─ main.tsx / Root.tsx      … アプリの入口（#admin なら入力画面に切り替え）
+│  ├─ App.tsx                  … 計算画面全体
+│  ├─ admin/
+│  │  └─ AdminPage.tsx         … メガモン情報の入力画面（管理用）
 │  ├─ index.css                … Tailwind CSS の読み込み
 │  ├─ state.ts                 … 入力状態の型と初期値
 │  ├─ format.ts                … 表示用の数値の整形
@@ -400,10 +451,14 @@ dqw-megamon-calc/
 │     │  ├─ resistance.ts          耐性記号 ↔ 倍率
 │     │  ├─ types.ts               型定義
 │     │  └─ calculateDamage.test.ts
-│     └─ data/
-│        ├─ megamonSchema.ts       JSON の型とチェック（zod）
-│        ├─ megamons.ts            JSON の読み込み
-│        └─ megamonSchema.test.ts
+│     ├─ data/
+│     │  ├─ megamonSchema.ts       JSON の型とチェック（zod）
+│     │  ├─ megamons.ts            JSON の読み込み（overrides を重ねる）
+│     │  ├─ overrides.ts           overrides.json を重ねる処理
+│     │  └─ *.test.ts
+│     └─ admin/
+│        ├─ megamonForm.ts         入力画面の中身（入力 → JSON、チェック、要確認の判定）
+│        └─ megamonForm.test.ts
 ├─ .github/workflows/deploy.yml … GitHub Pages への自動公開
 ├─ vite.config.ts / tsconfig*.json / package.json
 └─ README.md
@@ -424,3 +479,21 @@ dqw-megamon-calc/
 - 夢幻の魔王ムドー：https://9db.jp/dqwalk/data/20579
 - 属性耐性ダウンの倍率の記載：https://yukishiba121.com/dq7/dq7-dm/
 - ちからため・超きあいため・勇者のきあいため：https://game8.jp/dqwalk/491790 ／ https://game8.jp/dqwalk/517458 ／ https://game8.jp/dqwalk/753780
+
+---
+
+## 11. データの自動取得について（利用規約の確認結果）
+
+攻略サイトからメガモン情報を自動で取り込む仕組みを検討しましたが、**取得元の利用規約で禁止されているため、自動取得は実装していません。** 代わりに、ページを見ながら手で素早く入力できる入力画面（[5-4](#5-4-入力画面を使って追加修正するおすすめ)）を用意しています。
+
+確認日：2026-12-12　確認したサイト：みんドラ（9db.jp）
+
+| 確認したもの | 内容 |
+| --- | --- |
+| 利用規約（https://9db.jp/dqwalk/terms）の「禁止行為」 | スクレイピングなど、サイトの情報をプログラムで取得すること、およびサイトの情報を許可なく利用することが禁止行為に挙げられている |
+| robots.txt（https://9db.jp/robots.txt） | すべてのクローラーに対して `search=yes, ai-train=no, use=reference` の利用条件を表明。ClaudeBot・GPTBot など多数のAI系クローラーはサイト全体が拒否、一部には30秒のクロール間隔を指定 |
+
+**結論**：規約で明確に禁止されているため、プログラムによる取得（スクリプト・GitHub Actions での定期取得を含む）は行わない。データは人がページを見て入力し、出典URLと確認日をデータに残す。
+
+他の攻略サイトを取得元にする場合も、同じように利用規約と robots.txt を確認し、許可がはっきりしない場合は自動取得しないこと。
+

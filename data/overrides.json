@@ -1,0 +1,4 @@
+{
+  "_説明": "data/megamons.json の値を手で直したいときに使うファイルです。ここに書いた値は megamons.json より優先されます。書き方は README の「5-4. 手で直した値を優先させる（overrides.json）」を見てください。",
+  "overrides": {}
+}

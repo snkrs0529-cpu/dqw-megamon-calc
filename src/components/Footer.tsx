@@ -15,6 +15,11 @@ export function Footer({ onReset }: { onReset: () => void }) {
         株式会社スクウェア・エニックス、および「ドラゴンクエストウォーク」公式とは一切関係ありません。
       </p>
       <p>計算式・データは攻略サイト（みんドラ 9db.jp ほか）の検証情報を参考にしています。</p>
+      <p>
+        <a href="#admin" className="text-slate-400 underline">
+          メガモン情報の入力（管理用）
+        </a>
+      </p>
     </footer>
   )
 }
