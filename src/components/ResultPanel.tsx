@@ -16,7 +16,7 @@ export function ResultPanel({
 }) {
   const sameHits = result.hitsToKillBest === result.hitsToKillWorst
   return (
-    <Section step={6} title="結果">
+    <Section step={7} title="結果">
       <div className="text-xs text-slate-500">対象：{battleName}</div>
 
       <div className="rounded-xl bg-indigo-50 p-4 text-center">

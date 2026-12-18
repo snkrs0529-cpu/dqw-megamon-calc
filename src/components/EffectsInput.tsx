@@ -26,7 +26,7 @@ export function EffectsInput({ state, update }: { state: AppState; update: (p: P
   const job = C.jobOption(e.job)
 
   return (
-    <Section step={5} title="テンション・ゾーン・特性・会心">
+    <Section step={6} title="テンション・ゾーン・特性・会心">
       <Segmented<TensionId>
         label="テンション"
         value={e.tension}
