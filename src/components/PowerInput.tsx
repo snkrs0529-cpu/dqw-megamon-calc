@@ -22,7 +22,7 @@ export function PowerInput({ state, update }: { state: AppState; update: (p: Par
           options={C.JOBS.map((j) => ({ value: j.id, label: j.label }))}
         />
         <p className="mt-1 text-xs text-slate-500">
-          {job.zone ? `${ZONE_TEXT[job.zone]}。職業固有特性は5で選べます。` : '職業を選ぶと、ゾーンの職業ボーナスと職業固有特性を計算に入れられます。'}
+          {job.zone ? `${ZONE_TEXT[job.zone]}。職業固有特性は6で選べます。` : '職業を選ぶと、ゾーンの職業ボーナスと職業固有特性を計算に入れられます。'}
         </p>
       </div>
       {physical ? (
