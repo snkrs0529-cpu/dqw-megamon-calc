@@ -189,18 +189,18 @@ function JobTraits({ state, set }: { state: AppState; set: (p: Partial<BattleEff
     case 'majin':
       return box(
         <>
-          <Segmented label="根絶やしマインド（系統ダメージ+60%）" {...onOff(e.nedayashiMind)} onChange={(v) => set({ nedayashiMind: v === 'on' })} />
+          <Segmented label="根絶やしマインド（系統ダメージ+の効果値を60%上昇）" {...onOff(e.nedayashiMind)} onChange={(v) => set({ nedayashiMind: v === 'on' })} />
           {e.nedayashiMind && (
             <Segmented
-              label="こころ道「根絶やしマインドの系統ダメージ倍率」"
+              label="こころ道「根絶やしマインドの系統ダメージ倍率」（上昇率に足す）"
               value={e.nedayashiBonusPct}
               onChange={(v) => set({ nedayashiBonusPct: v })}
               options={kokoroOptions([0, 60, 120])}
             />
           )}
-          <Segmented label="根絶やし（固有スキル・系統ダメージ+300%）" {...onOff(e.nedayashiSkill, '使用後')} onChange={(v) => set({ nedayashiSkill: v === 'on' })} />
+          <Segmented label="根絶やし（固有スキル・系統ダメージ+の効果値を300%上昇）" {...onOff(e.nedayashiSkill, '使用後')} onChange={(v) => set({ nedayashiSkill: v === 'on' })} />
           <Segmented
-            label="痛恨の一撃（会心+50%／超会心+100%）"
+            label="痛恨の一撃（会心・超会心の倍率に+50%）"
             {...onOff(e.tsukon, 'あり')}
             onChange={(v) => set({ tsukon: v === 'on' })}
           />
