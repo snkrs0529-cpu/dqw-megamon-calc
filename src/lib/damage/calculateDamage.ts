@@ -152,7 +152,12 @@ export function calculateDamage(input: DamageInput, target: DamageTarget): Damag
     factors.push({ label: describeGroup(g, scale.label), value: 1 + g.total / 100 })
   }
   const zoneKind = jobInfo.zone
+  // スキル威力アップ・斬撃体技威力アップ・おうえん・ゾーンは、攻撃の種類の「+○%」に足す
   const skillZoneExtras: { label: string; pct: number }[] = []
+  const sp = clamp(Math.trunc(buffs.skillPowerStage ?? 0), 0, C.SKILL_POWER_STAGE_MAX)
+  if (sp > 0) skillZoneExtras.push({ label: `スキル威力アップ${sp}段階`, pct: Math.round(C.SKILL_POWER_PER_STAGE * sp * 100) })
+  const ouenPct = C.OUEN_PCT[buffs.ouen ?? 'none'] ?? 0
+  if (ouenPct > 0) skillZoneExtras.push({ label: buffs.ouen === 'petit' ? 'プチおうえん' : 'おうえん', pct: ouenPct })
   if (fx.zone && zoneKind === 'skill') skillZoneExtras.push({ label: 'ゾーン職業ボーナス', pct: C.ZONE_SELF_BONUS_PCT.skill })
   if (fx.allyZoneSkill) skillZoneExtras.push({ label: '味方のゾーン', pct: C.ZONE_ALLY_BONUS_PCT.skill })
 
@@ -170,6 +175,8 @@ export function calculateDamage(input: DamageInput, target: DamageTarget): Damag
   if (isPhysical) {
     factors.push({ label: 'スキル倍率', value: Math.max(0, input.skillMultiplierPct) / 100 })
     const extras = [...skillZoneExtras]
+    const smp = clamp(Math.trunc(buffs.slashMartialPowerStage ?? 0), 0, C.SLASH_MARTIAL_POWER_STAGE_MAX)
+    if (smp > 0) extras.push({ label: `斬撃・体技威力アップ${smp}段階`, pct: Math.round(C.SLASH_MARTIAL_POWER_PER_STAGE * smp * 100) })
     if (job === 'godhand' && fx.godRage) extras.push({ label: 'ゴッドレイジ', pct: C.GOD_RAGE_SLASH_MARTIAL_PCT + (fx.godRageBonusPct || 0) })
     if (job === 'godhand') {
       const k = clamp(Math.trunc(fx.kishidouStage), 0, C.KISHIDOU_SLASH_MARTIAL_PCT.length - 1)
@@ -187,16 +194,6 @@ export function calculateDamage(input: DamageInput, target: DamageTarget): Damag
     factors.push({ label: 'ブレス威力アップ', value: 1 + C.BREATH_POWER_PER_STAGE * s })
     for (const d of dragonPcts) factors.push({ label: d.label, value: 1 + d.pct / 100 })
   }
-
-  // 威力アップ系の補助効果（それぞれ別枠の掛け算と仮定）
-  const sp = clamp(Math.trunc(buffs.skillPowerStage ?? 0), 0, C.SKILL_POWER_STAGE_MAX)
-  if (sp > 0) factors.push({ label: `スキル威力アップ${sp}段階`, value: 1 + C.SKILL_POWER_PER_STAGE * sp })
-  if (isPhysical) {
-    const smp = clamp(Math.trunc(buffs.slashMartialPowerStage ?? 0), 0, C.SLASH_MARTIAL_POWER_STAGE_MAX)
-    if (smp > 0) factors.push({ label: `斬撃・体技威力アップ${smp}段階`, value: 1 + C.SLASH_MARTIAL_POWER_PER_STAGE * smp })
-  }
-  const ouenPct = C.OUEN_PCT[buffs.ouen ?? 'none'] ?? 0
-  if (ouenPct > 0) factors.push({ label: buffs.ouen === 'petit' ? 'プチおうえん' : 'おうえん', value: 1 + ouenPct / 100 })
 
   if (element !== 'none') {
     const extras: { label: string; pct: number }[] = []

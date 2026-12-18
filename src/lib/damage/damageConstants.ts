@@ -101,9 +101,13 @@ export const SLASH_MARTIAL_POWER_STAGE_MAX = 3
  */
 export const OUEN_PCT = { none: 0, petit: 40, full: 80 } as const
 
-// 【未確認】スキル威力・斬撃体技威力・攻撃呪文威力・ブレス威力・おうえんどうしの重なり方。
-//           出典が見つからなかったため、それぞれ別枠の掛け算と仮定している
-//           （攻撃力アップだけは基礎ダメージの攻撃力に掛かる）。
+// スキル威力アップ・斬撃体技威力アップ・おうえんは、別枠の掛け算ではなく
+// 「斬撃・体技（呪文・ブレス）ダメージ+○%」の合計に足し算される。テンション・ゾーンの倍率は掛からない。
+// 出典: https://9db.jp/dqwalk/data/10251 （守護天使：おうえんは各スキルアップ補正に「加算」、検証あり）
+//        https://9db.jp/dqwalk/data/7368 （ウォークライ＝斬撃･体技威力UPは斬撃･体技ダメージ倍率に加算）
+//        https://9db.jp/dqwalk/comment/430277 （タンバリン＋ウォークライの実測が加算の計算と一致）
+//        https://github.com/AruDqw/dqw-damege-calc （斬体合計 = 100 + 斬体×テンション + スキルUP + 斬体UP + おうえん + …）
+// 【未確認】攻撃呪文威力アップ・ブレス威力アップ（上の SPELL/BREATH_POWER）は今も別枠の掛け算のまま。
 
 /** 守備力が減る: 1段階 20%、2段階 40%、3段階 60% */
 export const DEFENSE_DOWN_PER_STAGE = 0.2

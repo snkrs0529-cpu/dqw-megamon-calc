@@ -257,26 +257,33 @@ describe('職業特性（追加分）', () => {
   })
 })
 
-describe('威力アップ系の補助効果（出典: 9db.jp/dqwalk/data/8805）', () => {
-  const withBuffs = (b: Partial<DamageInput['buffs']>, o: Partial<DamageInput> = {}) => {
-    const base = input({}, o)
-    return avg(calculateDamage({ ...base, buffs: { ...base.buffs, ...b } }, target)) / avg(calculateDamage(base, target))
+describe('威力アップ系の補助効果（出典: 9db.jp/dqwalk/data/8805, 10251, 7368）', () => {
+  const run = (b: Partial<DamageInput['buffs']>, e: Partial<BattleEffects> = {}, o: Partial<DamageInput> = {}) => {
+    const base = input(e, o)
+    return calculateDamage({ ...base, buffs: { ...base.buffs, ...b } }, target)
   }
-  it('スキル威力アップ：1段階×1.2、2段階×1.4（呪文・ブレスにも）', () => {
-    expect(withBuffs({ skillPowerStage: 2 })).toBeCloseTo(1.4, 2)
-    expect(withBuffs({ skillPowerStage: 1 }, { attackType: 'spell', basePower: 1000 })).toBeCloseTo(1.2, 2)
-    expect(withBuffs({ skillPowerStage: 9 })).toBeCloseTo(1.4, 2) // 上限2段階
+  const total = (r: ReturnType<typeof run>, label: string) => r.pctGroups.find((g) => g.label === label)?.total
+  it('スキル威力アップ：斬撃・体技（呪文・ブレス）ダメージに +20%/+40% を足す', () => {
+    expect(total(run({ skillPowerStage: 2 }), '斬撃・体技ダメージ')).toBe(77 + 40)
+    expect(total(run({ skillPowerStage: 1 }, {}, { attackType: 'spell', basePower: 1000 }), '呪文ダメージ')).toBe(20)
+    expect(total(run({ skillPowerStage: 9 }), '斬撃・体技ダメージ')).toBe(77 + 40) // 上限2段階
   })
-  it('斬撃・体技威力アップ：3段階×1.6、呪文には乗らない', () => {
-    expect(withBuffs({ slashMartialPowerStage: 3 })).toBeCloseTo(1.6, 2)
-    expect(withBuffs({ slashMartialPowerStage: 3 }, { attackType: 'spell', basePower: 1000 })).toBeCloseTo(1, 5)
+  it('斬撃・体技威力アップ：+20/40/60% を足す、呪文には乗らない', () => {
+    expect(total(run({ slashMartialPowerStage: 3 }), '斬撃・体技ダメージ')).toBe(77 + 60)
+    expect(total(run({ slashMartialPowerStage: 3 }, {}, { attackType: 'spell', basePower: 1000 }), '呪文ダメージ')).toBe(0)
   })
-  it('おうえん×1.8・プチおうえん×1.4（ブレスにも）', () => {
-    expect(withBuffs({ ouen: 'full' })).toBeCloseTo(1.8, 2)
-    expect(withBuffs({ ouen: 'petit' }, { attackType: 'breath', basePower: 1000 })).toBeCloseTo(1.4, 2)
+  it('おうえん +80%・プチおうえん +40%（ブレスにも）を足す', () => {
+    expect(total(run({ ouen: 'full' }), '斬撃・体技ダメージ')).toBe(77 + 80)
+    expect(total(run({ ouen: 'petit' }, {}, { attackType: 'breath', basePower: 1000 }), 'ブレスダメージ')).toBe(40)
   })
-  it('重なりは別枠の掛け算（仮定）', () => {
-    expect(withBuffs({ skillPowerStage: 2, slashMartialPowerStage: 3, ouen: 'full' })).toBeCloseTo(1.4 * 1.6 * 1.8, 2)
+  it('全部足し算で、テンションは装備等の％だけに掛かる', () => {
+    expect(total(run({ skillPowerStage: 2, slashMartialPowerStage: 3, ouen: 'full' }, { tension: 'p100' }), '斬撃・体技ダメージ')).toBe(115 + 40 + 60 + 80)
+  })
+  it('実測例：斬撃+45%にタンバリン（+40%）で約1.28倍、さらにウォークライ2段階（+40%）で約1.55倍（出典: 9db.jp/dqwalk/comment/430277）', () => {
+    const o = { bonuses: { elementPct: 0, slashMartialPct: 45, spellPct: 0, breathPct: 0, familyPct: 0 } }
+    const a = avg(run({}, {}, o))
+    expect(avg(run({ skillPowerStage: 2 }, {}, o)) / a).toBeCloseTo(1.85 / 1.45, 2)
+    expect(avg(run({ skillPowerStage: 2, slashMartialPowerStage: 2 }, {}, o)) / a).toBeCloseTo(2.25 / 1.45, 2)
   })
   it('保存されていた古い入力（新しい項目がない）でも動く', () => {
     const base = input()
