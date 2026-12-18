@@ -46,6 +46,12 @@ export interface BuffState {
   elementResistDownStage: number
   /** 敵の全属性耐性ダウン: 0〜2 */
   allElementResistDownStage: number
+  /** スキル威力アップ（斬撃・体技・呪文・ブレスすべて）: 0〜2 */
+  skillPowerStage?: number
+  /** 斬撃・体技威力アップ: 0〜3 */
+  slashMartialPowerStage?: number
+  /** おうえん（守護天使）: なし / プチおうえん 40% / おうえん 80% */
+  ouen?: 'none' | 'petit' | 'full'
   /** ためる系 */
   charge: ChargeId
 }

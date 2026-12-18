@@ -57,6 +57,31 @@ export function BuffDebuffInput({ state, update }: { state: AppState; update: (p
       )}
 
       <Segmented
+        label="スキル威力アップ（斬撃・体技・呪文・ブレス）"
+        value={b.skillPowerStage ?? 0}
+        onChange={(v) => set({ skillPowerStage: v })}
+        options={stages(0, C.SKILL_POWER_STAGE_MAX, C.SKILL_POWER_PER_STAGE)}
+      />
+      {physical && (
+        <Segmented
+          label="斬撃・体技威力アップ"
+          value={b.slashMartialPowerStage ?? 0}
+          onChange={(v) => set({ slashMartialPowerStage: v })}
+          options={stages(0, C.SLASH_MARTIAL_POWER_STAGE_MAX, C.SLASH_MARTIAL_POWER_PER_STAGE)}
+        />
+      )}
+      <Segmented
+        label="おうえん（守護天使・1ターン）"
+        value={b.ouen ?? 'none'}
+        onChange={(v) => set({ ouen: v })}
+        options={[
+          { value: 'none', label: 'なし' },
+          { value: 'petit', label: 'プチおうえん', sub: `+${C.OUEN_PCT.petit}%` },
+          { value: 'full', label: 'おうえん', sub: `+${C.OUEN_PCT.full}%` },
+        ]}
+      />
+
+      <Segmented
         label="敵の属性耐性ダウン（スキルと同じ属性）"
         value={b.elementResistDownStage}
         onChange={(v) => set({ elementResistDownStage: v })}
