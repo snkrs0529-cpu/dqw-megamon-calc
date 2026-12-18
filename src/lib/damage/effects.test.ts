@@ -256,3 +256,31 @@ describe('職業特性（追加分）', () => {
     expect(ratio({ job: 'dragon', kiga: true, ryuNoChiStage: 4 }, {}, o)).toBeCloseTo(1.35, 2)
   })
 })
+
+describe('威力アップ系の補助効果（出典: 9db.jp/dqwalk/data/8805）', () => {
+  const withBuffs = (b: Partial<DamageInput['buffs']>, o: Partial<DamageInput> = {}) => {
+    const base = input({}, o)
+    return avg(calculateDamage({ ...base, buffs: { ...base.buffs, ...b } }, target)) / avg(calculateDamage(base, target))
+  }
+  it('スキル威力アップ：1段階×1.2、2段階×1.4（呪文・ブレスにも）', () => {
+    expect(withBuffs({ skillPowerStage: 2 })).toBeCloseTo(1.4, 2)
+    expect(withBuffs({ skillPowerStage: 1 }, { attackType: 'spell', basePower: 1000 })).toBeCloseTo(1.2, 2)
+    expect(withBuffs({ skillPowerStage: 9 })).toBeCloseTo(1.4, 2) // 上限2段階
+  })
+  it('斬撃・体技威力アップ：3段階×1.6、呪文には乗らない', () => {
+    expect(withBuffs({ slashMartialPowerStage: 3 })).toBeCloseTo(1.6, 2)
+    expect(withBuffs({ slashMartialPowerStage: 3 }, { attackType: 'spell', basePower: 1000 })).toBeCloseTo(1, 5)
+  })
+  it('おうえん×1.8・プチおうえん×1.4（ブレスにも）', () => {
+    expect(withBuffs({ ouen: 'full' })).toBeCloseTo(1.8, 2)
+    expect(withBuffs({ ouen: 'petit' }, { attackType: 'breath', basePower: 1000 })).toBeCloseTo(1.4, 2)
+  })
+  it('重なりは別枠の掛け算（仮定）', () => {
+    expect(withBuffs({ skillPowerStage: 2, slashMartialPowerStage: 3, ouen: 'full' })).toBeCloseTo(1.4 * 1.6 * 1.8, 2)
+  })
+  it('保存されていた古い入力（新しい項目がない）でも動く', () => {
+    const base = input()
+    const { skillPowerStage: _a, slashMartialPowerStage: _b, ouen: _c, ...old } = base.buffs
+    expect(calculateDamage({ ...base, buffs: old }, target).max).toBe(calculateDamage(base, target).max)
+  })
+})

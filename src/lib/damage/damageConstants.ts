@@ -85,6 +85,26 @@ export const SPELL_STAGE_MAX = 3
 export const BREATH_POWER_PER_STAGE = 0.2
 export const BREATH_STAGE_MAX = 3
 
+/** スキル威力が増える: 1段階 20%、2段階 40%（斬撃・体技・呪文・ブレスすべて） */
+export const SKILL_POWER_PER_STAGE = 0.2
+export const SKILL_POWER_STAGE_MAX = 2
+
+/** 斬撃・体技威力が増える: 1段階 20%、2段階 40%、3段階 60% */
+export const SLASH_MARTIAL_POWER_PER_STAGE = 0.2
+export const SLASH_MARTIAL_POWER_STAGE_MAX = 3
+
+/**
+ * おうえん（守護天使）: 斬撃・体技・じゅもん威力・ブレス威力が 80% 増える（1ターン、戦闘中1回）
+ * プチおうえん: 40%
+ * 出典: https://9db.jp/dqwalk/data/8805 の状態変化の表（おうえん 80%）、
+ *       ゲームエイトのスキル一覧（おうえん 80% / プチおうえん 40%）
+ */
+export const OUEN_PCT = { none: 0, petit: 40, full: 80 } as const
+
+// 【未確認】スキル威力・斬撃体技威力・攻撃呪文威力・ブレス威力・おうえんどうしの重なり方。
+//           出典が見つからなかったため、それぞれ別枠の掛け算と仮定している
+//           （攻撃力アップだけは基礎ダメージの攻撃力に掛かる）。
+
 /** 守備力が減る: 1段階 20%、2段階 40%、3段階 60% */
 export const DEFENSE_DOWN_PER_STAGE = 0.2
 export const DEFENSE_DOWN_STAGE_MAX = 3

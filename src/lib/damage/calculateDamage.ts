@@ -188,6 +188,16 @@ export function calculateDamage(input: DamageInput, target: DamageTarget): Damag
     for (const d of dragonPcts) factors.push({ label: d.label, value: 1 + d.pct / 100 })
   }
 
+  // 威力アップ系の補助効果（それぞれ別枠の掛け算と仮定）
+  const sp = clamp(Math.trunc(buffs.skillPowerStage ?? 0), 0, C.SKILL_POWER_STAGE_MAX)
+  if (sp > 0) factors.push({ label: `スキル威力アップ${sp}段階`, value: 1 + C.SKILL_POWER_PER_STAGE * sp })
+  if (isPhysical) {
+    const smp = clamp(Math.trunc(buffs.slashMartialPowerStage ?? 0), 0, C.SLASH_MARTIAL_POWER_STAGE_MAX)
+    if (smp > 0) factors.push({ label: `斬撃・体技威力アップ${smp}段階`, value: 1 + C.SLASH_MARTIAL_POWER_PER_STAGE * smp })
+  }
+  const ouenPct = C.OUEN_PCT[buffs.ouen ?? 'none'] ?? 0
+  if (ouenPct > 0) factors.push({ label: buffs.ouen === 'petit' ? 'プチおうえん' : 'おうえん', value: 1 + ouenPct / 100 })
+
   if (element !== 'none') {
     const extras: { label: string; pct: number }[] = []
     if (job === 'makenshi') {
