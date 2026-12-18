@@ -3,9 +3,7 @@ export function Footer({ onReset }: { onReset: () => void }) {
     <footer className="space-y-3 px-2 pt-2 pb-28 text-center text-xs text-slate-500">
       <button
         type="button"
-        onClick={() => {
-          if (confirm('入力内容をすべて初期値に戻しますか？')) onReset()
-        }}
+        onClick={onReset}
         className="h-11 rounded-xl border border-slate-300 bg-white px-4 text-sm text-slate-600"
       >
         入力をリセット

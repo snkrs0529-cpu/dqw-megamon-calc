@@ -30,6 +30,12 @@ export default function App() {
 function Calculator({ megamons }: { megamons: Megamon[] }) {
   const [state, setState] = useLocalStorage<AppState>(STORAGE_KEY, INITIAL_STATE)
   const update = (p: Partial<AppState>) => setState((s) => ({ ...s, ...p }))
+  /** 入力を初期値に戻す（選んでいるメガモンと相手はそのまま） */
+  const reset = () => {
+    if (!confirm('入力内容を初期値に戻しますか？（選んでいるメガモンはそのまま）')) return
+    setState((s) => ({ ...INITIAL_STATE, megamonId: s.megamonId, battleId: s.battleId }))
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
 
   // 保存されていたIDがデータから消えていたら先頭を使う
   const megamon = megamons.find((m) => m.id === state.megamonId) ?? megamons[0]
@@ -58,9 +64,18 @@ function Calculator({ megamons }: { megamons: Megamon[] }) {
 
   return (
     <>
-      <header className="bg-indigo-700 px-4 py-3 text-white">
-        <h1 className="text-lg font-bold">メガモン ダメージ％計算</h1>
-        <p className="text-xs text-indigo-200">非公式ファンツール・推定値</p>
+      <header className="flex items-center justify-between gap-2 bg-indigo-700 px-4 py-3 text-white">
+        <div>
+          <h1 className="text-lg font-bold">メガモン ダメージ％計算</h1>
+          <p className="text-xs text-indigo-200">非公式ファンツール・推定値</p>
+        </div>
+        <button
+          type="button"
+          onClick={reset}
+          className="h-10 shrink-0 rounded-xl border border-indigo-300/60 px-3 text-sm font-medium text-white active:bg-indigo-800"
+        >
+          ↺ リセット
+        </button>
       </header>
 
       <main className="mx-auto max-w-md space-y-3 p-3">
@@ -86,7 +101,7 @@ function Calculator({ megamons }: { megamons: Megamon[] }) {
         />
       </main>
 
-      <Footer onReset={() => setState(INITIAL_STATE)} />
+      <Footer onReset={reset} />
 
       {/* 画面下に常に結果の要約を出す（片手で入力しながら確認できるように） */}
       <div className="fixed inset-x-0 bottom-0 border-t border-indigo-200 bg-white/95 px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur">
