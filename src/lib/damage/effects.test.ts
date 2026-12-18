@@ -229,15 +229,28 @@ describe('職業特性（追加分）', () => {
     expect(ratio({ job: 'daimadoushi', forceBreakStage: 2 })).toBeCloseTo(1.6, 2)
     expect(ratio({ job: 'daimadoushi', forceBreakStage: 2 }, {}, { element: 'none' })).toBeCloseTo(1, 5)
   })
-  it('根絶やしマインド：系統に+60%（こころ道で+60/+120上乗せ）、根絶やし：+300%', () => {
-    expect(groupTotal({ job: 'majin', nedayashiMind: true }, '系統特攻')).toBe(44 + 60)
-    expect(groupTotal({ job: 'majin', nedayashiMind: true, nedayashiBonusPct: 120 }, '系統特攻')).toBe(44 + 180)
-    expect(groupTotal({ job: 'majin', nedayashiMind: true, nedayashiSkill: true }, '系統特攻')).toBe(44 + 60 + 300)
+  it('根絶やしマインド：系統ダメージ+の効果値を60%上昇（系統44% → 44 + 26）', () => {
+    expect(groupTotal({ job: 'majin', nedayashiMind: true }, '系統特攻')).toBe(44 + 26)
+    // こころ道で+120% → 上昇率180%
+    expect(groupTotal({ job: 'majin', nedayashiMind: true, nedayashiBonusPct: 120 }, '系統特攻')).toBe(44 + 79)
   })
-  it('痛恨の一撃：会心1.6→2.1、超会心は+100%、ブレスには乗らない', () => {
+  it('根絶やし：効果値を300%上昇、マインドと合わせて最大480%（系統% × 5.8）', () => {
+    expect(groupTotal({ job: 'majin', nedayashiSkill: true }, '系統特攻')).toBe(44 + 132)
+    expect(groupTotal({ job: 'majin', nedayashiMind: true, nedayashiBonusPct: 120, nedayashiSkill: true }, '系統特攻')).toBe(44 + 79 + 132)
+  })
+  it('根絶やしは系統特攻が0%なら効果なし（注意を出す）', () => {
+    const o = { bonuses: { elementPct: 60, slashMartialPct: 77, spellPct: 0, breathPct: 0, familyPct: 0 } }
+    expect(ratio({ job: 'majin', nedayashiMind: true, nedayashiSkill: true }, {}, o)).toBeCloseTo(1, 5)
+    expect(calculateDamage(input({ job: 'majin', nedayashiSkill: true }, o), target).warnings.some((w) => w.includes('根絶やし'))).toBe(true)
+  })
+  it('根絶やしとテンションは足し合わせる（系統% × (1.5 + 3.0)）', () => {
+    expect(groupTotal({ job: 'majin', nedayashiSkill: true, tension: 'p100' }, '系統特攻')).toBe(66 + 132)
+  })
+  it('痛恨の一撃：会心1.6→2.1、超会心2.5→3.0、こころ道+50%で2.6／3.5（出典の比較表どおり）', () => {
     expect(ratio({ job: 'majin', tsukon: true, critKind: 'crit' })).toBeCloseTo(2.1, 2)
-    expect(ratio({ job: 'majin', tsukon: true, critKind: 'super' })).toBeCloseTo(3.5, 2)
+    expect(ratio({ job: 'majin', tsukon: true, critKind: 'super' })).toBeCloseTo(3.0, 2)
     expect(ratio({ job: 'majin', tsukon: true, critKind: 'crit', tsukonBonusPct: 50 })).toBeCloseTo(2.6, 2)
+    expect(ratio({ job: 'majin', tsukon: true, critKind: 'super', tsukonBonusPct: 50 })).toBeCloseTo(3.5, 2)
   })
   it('ゴッドハンドの戦鬼解放：×1.35', () => {
     expect(ratio({ job: 'godhand', senkiKaiho: true })).toBeCloseTo(1.35, 2)

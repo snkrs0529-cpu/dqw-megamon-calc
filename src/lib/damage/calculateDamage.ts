@@ -212,9 +212,16 @@ export function calculateDamage(input: DamageInput, target: DamageTarget): Damag
   }
 
   const familyExtras: { label: string; pct: number }[] = []
+  // 根絶やしマインド・根絶やしは、装備・こころの系統ダメージ+○%の「効果値」を増やす（系統% × 上昇率）
+  const familyBase = Number.isFinite(bonuses.familyPct) ? bonuses.familyPct : 0
+  const nedayashiRates: { label: string; rate: number }[] = []
   if (job === 'majin' && fx.nedayashiMind)
-    familyExtras.push({ label: '根絶やしマインド', pct: C.NEDAYASHI_MIND_FAMILY_PCT + (fx.nedayashiBonusPct || 0) })
-  if (job === 'majin' && fx.nedayashiSkill) familyExtras.push({ label: '根絶やし', pct: C.NEDAYASHI_SKILL_FAMILY_PCT })
+    nedayashiRates.push({ label: '根絶やしマインド', rate: C.NEDAYASHI_MIND_RATE_PCT + (fx.nedayashiBonusPct || 0) })
+  if (job === 'majin' && fx.nedayashiSkill) nedayashiRates.push({ label: '根絶やし', rate: C.NEDAYASHI_SKILL_RATE_PCT })
+  for (const n of nedayashiRates)
+    familyExtras.push({ label: `${n.label}（系統${familyBase}%の${n.rate}%）`, pct: Math.trunc((familyBase * n.rate) / 100 + 1e-9) })
+  if (nedayashiRates.length > 0 && familyBase === 0)
+    warnings.push('根絶やしマインド・根絶やしは「系統ダメージ+」の効果値を増やす特性です。系統特攻が0%だと効果がありません。')
   addGroup(pctGroup('系統特攻', bonuses.familyPct, scale.factor, familyExtras))
 
   // 職業特性（別枠の掛け算）
@@ -238,7 +245,7 @@ export function calculateDamage(input: DamageInput, target: DamageTarget): Damag
     const extras: { label: string; pct: number }[] = []
     if (job === 'majin' && fx.tsukon) {
       if (attackType === 'breath') warnings.push('痛恨の一撃はブレスの会心には乗りません。')
-      else extras.push({ label: '痛恨の一撃', pct: (isSuper ? C.TSUKON_SUPER_CRIT_PCT : C.TSUKON_CRIT_PCT) + (fx.tsukonBonusPct || 0) })
+      else extras.push({ label: '痛恨の一撃', pct: C.TSUKON_CRIT_PCT + (fx.tsukonBonusPct || 0) })
     }
     if (fx.zone && zoneKind === 'crit') extras.push({ label: 'ゾーン職業ボーナス', pct: C.ZONE_SELF_BONUS_PCT.crit })
     if (fx.allyZoneCrit) extras.push({ label: '味方のゾーン', pct: C.ZONE_ALLY_BONUS_PCT.crit })
